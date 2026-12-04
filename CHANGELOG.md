@@ -1,5 +1,12 @@
 # Changelog
 
+## [2026.12.1](https://github.com/mightea/MotoManager/compare/2026.12.0...2026.12.1) (2026-12-04)
+
+
+### ✏️ Miscellaneous Chores
+
+* mention motorcycles and previous owners in the API token write scope ([d067c06](https://github.com/mightea/MotoManager/commit/d067c068f3616ed05a1b4916c78ba704598df025))
+
 ## [2026.12.0](https://github.com/mightea/MotoManager/compare/2026.11.6...2026.12.0) (2026-12-04)
 
 
