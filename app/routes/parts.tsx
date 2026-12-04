@@ -658,7 +658,7 @@ export default function PartsPage({ loaderData }: Route.ComponentProps) {
               </tbody>
             </table>
           </Card>
-          <div className="grid gap-3 sm:grid-cols-2 lg:hidden">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:hidden">
             {filteredParts.map((part) => {
               const tone = stockTone(part);
               const bikes = bikesByPart.get(part.id);
@@ -679,7 +679,7 @@ export default function PartsPage({ loaderData }: Route.ComponentProps) {
                       )}
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="flex items-center gap-1.5">
-                          <h3 className="line-clamp-2 text-sm font-semibold text-base-content dark:text-white">
+                          <h3 className="line-clamp-2 min-w-0 text-sm font-semibold text-base-content dark:text-white">
                             {part.name}
                           </h3>
                           {part.isPublic ? (
