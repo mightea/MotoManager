@@ -421,7 +421,7 @@ const SCOPE_OPTIONS: { value: ApiTokenScope; description: string }[] = [
   { value: "read", description: "Nur Abfragen — nichts wird verändert." },
   {
     value: "write",
-    description: "Zusätzlich Wartungen, Tankstopps, Probleme, Ausgaben und Teile anlegen. Nie löschen.",
+    description: "Zusätzlich Wartungen, Tankstopps, Probleme, Ausgaben und Teile anlegen sowie Motorräder und Vorbesitzer anlegen und bearbeiten. Nie löschen.",
   },
 ];
 
