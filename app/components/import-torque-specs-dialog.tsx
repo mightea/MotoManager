@@ -6,8 +6,7 @@ import type { CatalogTorqueSpec, TorqueSpecification } from "~/types/db";
 import { AlertTriangle } from "lucide-react";
 import clsx from "clsx";
 import { groupCatalogByCategory, torqueDuplicateKey } from "~/utils/catalog-torque-specs";
-import { fetchFromBackend } from "~/utils/backend";
-import { getSessionToken } from "~/services/auth";
+import { useApiQuery } from "~/hooks/use-api-query";
 
 export type TorqueImportSource = "catalog" | "own";
 
@@ -24,6 +23,7 @@ interface ImportTorqueSpecsDialogProps {
 }
 
 const NO_CATALOG_SPECS: CatalogTorqueSpec[] = [];
+const NO_SPECS: TorqueSpecification[] = [];
 
 const LABEL =
   "font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-base-content/60 dark:text-navy-400";
@@ -54,28 +54,17 @@ export function ImportTorqueSpecsDialog({
 
   // The source bike's specs are fetched when it is picked — loading every
   // other bike's list up front cost one request per bike on each page visit.
-  const [loaded, setLoaded] = useState<{ motorcycleId: number; specs: TorqueSpecification[] } | null>(null);
-  const [loadFailedFor, setLoadFailedFor] = useState<number | null>(null);
-  const isLoaded = selectedMotorcycleId != null && loaded?.motorcycleId === selectedMotorcycleId;
-  const loadFailed = selectedMotorcycleId != null && loadFailedFor === selectedMotorcycleId;
-  const isLoadingSpecs = selectedMotorcycleId != null && !isLoaded && !loadFailed;
-  const sourceSpecs = isLoaded && loaded ? loaded.specs : [];
+  const specsQuery = useApiQuery<{ torqueSpecs?: TorqueSpecification[] }>(
+    selectedMotorcycleId != null ? `/motorcycles/${selectedMotorcycleId}/torque-specs` : null,
+  );
+  const isLoadingSpecs = selectedMotorcycleId != null && specsQuery.isPending;
+  const loadFailed = selectedMotorcycleId != null && specsQuery.isError;
+  const sourceSpecs =
+    (selectedMotorcycleId != null && specsQuery.data?.torqueSpecs) || NO_SPECS;
 
-  const selectMotorcycle = async (motorcycleId: number | null) => {
+  const selectMotorcycle = (motorcycleId: number | null) => {
     setSelectedMotorcycleId(motorcycleId);
     setSelectedSpecIds(new Set());
-    setLoadFailedFor(null);
-    if (motorcycleId == null || loaded?.motorcycleId === motorcycleId) return;
-    try {
-      const response = await fetchFromBackend<{ torqueSpecs?: TorqueSpecification[] }>(
-        `/motorcycles/${motorcycleId}/torque-specs`,
-        {},
-        getSessionToken(),
-      );
-      setLoaded({ motorcycleId, specs: response.torqueSpecs ?? [] });
-    } catch {
-      setLoadFailedFor(motorcycleId);
-    }
   };
 
   const existingMap = new Map<string, boolean>();
@@ -271,7 +260,7 @@ export function ImportTorqueSpecsDialog({
                 className="block w-full rounded-sm border border-base-300 bg-base-100 p-3 text-sm text-base-content shadow-[0_1px_0_0_rgba(15,23,42,0.04)] transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 dark:border-navy-700 dark:bg-navy-900 dark:text-white"
                 value={selectedMotorcycleId ?? ""}
                 onChange={(e) => {
-                  void selectMotorcycle(Number(e.target.value) || null);
+                  selectMotorcycle(Number(e.target.value) || null);
                 }}
               >
                 <option value="">-- Fahrzeug wählen --</option>
@@ -315,7 +304,7 @@ export function ImportTorqueSpecsDialog({
                       </p>
                       <button
                         type="button"
-                        onClick={() => void selectMotorcycle(selectedMotorcycleId)}
+                        onClick={() => void specsQuery.refetch()}
                         className="text-xs font-semibold text-primary hover:underline"
                       >
                         Erneut versuchen

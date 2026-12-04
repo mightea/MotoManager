@@ -1,4 +1,5 @@
 import { Link, useLocation, useSubmit } from "react-router";
+import { PrefetchLink } from "~/components/prefetch-link";
 import { LogOut, Settings, Shield } from "lucide-react";
 import clsx from "clsx";
 import { type PublicUser } from "~/types/auth";
@@ -55,9 +56,8 @@ export function HeaderMobilePanel({
 
               return (
                 <li key={item.label}>
-                  <Link
+                  <PrefetchLink
                     to={item.href}
-                    prefetch="intent"
                     onClick={onClose}
                     aria-current={isActive ? "page" : undefined}
                     className={clsx(
@@ -80,7 +80,7 @@ export function HeaderMobilePanel({
                     </span>
                     <span className="h-3 w-px bg-base-content/15" aria-hidden="true" />
                     <span className="font-subdisplay text-base">{item.label}</span>
-                  </Link>
+                  </PrefetchLink>
                 </li>
               );
             })}

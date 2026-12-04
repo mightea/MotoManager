@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import type { Route } from "./+types/parts";
 import { requireUser } from "~/services/auth";
-import { ApiError, fetchFromBackend, getBackendAssetUrl } from "~/utils/backend";
+import { ApiError, cachedGet, getBackendAssetUrl } from "~/utils/backend";
 import {
   createPart,
   createPartStock,
@@ -76,7 +76,7 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs) {
     fetchPublicParts(token).catch(() => [] as PublicPart[]),
     fetchPartStocks(token),
     // Only feeds the "Für" column — the list works without it.
-    fetchFromBackend<{ motorcycles: Motorcycle[] }>("/motorcycles", {}, token)
+    cachedGet<{ motorcycles: Motorcycle[] }>("/motorcycles", token)
       .then((response) => response.motorcycles)
       .catch(() => [] as Motorcycle[]),
     // Repair counts decide which parts count as "knapp".

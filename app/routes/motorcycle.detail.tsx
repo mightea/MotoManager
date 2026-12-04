@@ -634,7 +634,10 @@ export async function clientAction({ request }: Route.ClientActionArgs) {
       // consumptions have to be re-read to work out what to add, re-quantify
       // and remove. Fetched here rather than trusted from a hidden field so a
       // stale tab cannot resurrect a consumption deleted elsewhere.
-      const existing = (await fetchPartConsumptions(token).catch(() => [])).filter(
+      // Reconciled against the server's current bookings, never a cached list.
+      const existing = (
+        await fetchPartConsumptions(token, undefined, { fresh: true }).catch(() => [])
+      ).filter(
         (consumption: PartConsumption) => consumption.maintenanceRecordId === maintenanceId,
       );
       const failed = await syncRecordConsumptions(token, maintenanceId, formData, existing);

@@ -7,7 +7,7 @@ import type { Route } from "./+types/fleet-expenses";
 import { requireUser } from "~/services/auth";
 import { listExpenses, createExpense, updateExpense, deleteExpense } from "~/services/expenses";
 import { getCurrencies } from "~/services/settings";
-import { fetchFromBackend } from "~/utils/backend";
+import { cachedGet } from "~/utils/backend";
 import { Plus, Receipt, Pencil } from "lucide-react";
 import { ExpenseDialog } from "~/components/expense-dialog";
 import { EmptyState } from "~/components/empty-state";
@@ -43,7 +43,7 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs) {
   const [expenses, currencies, motorcyclesResponse] = await Promise.all([
     listExpenses(token),
     getCurrencies(),
-    fetchFromBackend<{ motorcycles: Motorcycle[] }>("/motorcycles", {}, token),
+    cachedGet<{ motorcycles: Motorcycle[] }>("/motorcycles", token),
   ]);
 
   return { 

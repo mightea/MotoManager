@@ -2,20 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   fetchFromBackend: vi.fn(),
-  clearRequestCache: vi.fn(),
+  clearApiCache: vi.fn(),
 }));
 
 vi.mock("~/utils/backend", () => ({
   fetchFromBackend: mocks.fetchFromBackend,
+  // The query cache is covered by its own tests; here every read hits the mock.
+  cachedGet: (path: string, token?: string | null) => mocks.fetchFromBackend(path, {}, token),
 }));
 
-vi.mock("~/utils/request-cache", () => ({
-  cachedFetch: async (
-    _key: string,
-    _ttl: number,
-    fetcher: () => Promise<unknown>,
-  ) => fetcher(),
-  clearRequestCache: mocks.clearRequestCache,
+vi.mock("~/utils/query-client", () => ({
+  clearApiCache: mocks.clearApiCache,
 }));
 
 import {
@@ -58,7 +55,7 @@ describe("auth session states", () => {
     stubLocalStorage();
     localStorage.clear();
     mocks.fetchFromBackend.mockReset();
-    mocks.clearRequestCache.mockReset();
+    mocks.clearApiCache.mockReset();
   });
 
   it("reports anonymous when no stored token exists", async () => {
@@ -99,7 +96,7 @@ describe("auth account endpoints", () => {
     stubLocalStorage();
     localStorage.clear();
     mocks.fetchFromBackend.mockReset();
-    mocks.clearRequestCache.mockReset();
+    mocks.clearApiCache.mockReset();
   });
 
   it("uses public registration only for the initial account", async () => {

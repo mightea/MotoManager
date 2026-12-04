@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from "uuid";
-import { ApiError, fetchFromBackend, rethrowRedirect } from "~/utils/backend";
+import { ApiError, cachedGet, fetchFromBackend, rethrowRedirect } from "~/utils/backend";
 import type { BoxxerpartsProduct } from "~/utils/boxxerparts";
 import type {
   ModelSeries,
@@ -22,11 +22,7 @@ import type {
 // MARK: Model series
 
 export async function fetchModelSeries(token: string): Promise<ModelSeries[]> {
-  const response = await fetchFromBackend<{ modelSeries: ModelSeries[] }>(
-    "/model-series",
-    {},
-    token,
-  );
+  const response = await cachedGet<{ modelSeries: ModelSeries[] }>("/model-series", token);
   return response.modelSeries;
 }
 
@@ -35,10 +31,10 @@ export async function fetchModelSeries(token: string): Promise<ModelSeries[]> {
 export async function fetchModelSeriesWithTorqueCounts(
   token: string,
 ): Promise<{ modelSeries: ModelSeries[]; torqueSpecCounts: Record<string, number> }> {
-  const response = await fetchFromBackend<{
+  const response = await cachedGet<{
     modelSeries: ModelSeries[];
     torqueSpecCounts?: Record<string, number>;
-  }>("/model-series", {}, token);
+  }>("/model-series", token);
   return { modelSeries: response.modelSeries, torqueSpecCounts: response.torqueSpecCounts ?? {} };
 }
 
@@ -100,11 +96,7 @@ export async function deleteModelSeries(token: string, id: number): Promise<bool
 // MARK: Storage locations
 
 export async function fetchStorageLocations(token: string): Promise<StorageLocation[]> {
-  const response = await fetchFromBackend<{ storageLocations: StorageLocation[] }>(
-    "/storage-locations",
-    {},
-    token,
-  );
+  const response = await cachedGet<{ storageLocations: StorageLocation[] }>("/storage-locations", token);
   return response.storageLocations;
 }
 
@@ -147,7 +139,7 @@ export async function deleteStorageLocation(token: string, id: number): Promise<
 // MARK: Parts
 
 export async function fetchParts(token: string): Promise<Part[]> {
-  const response = await fetchFromBackend<{ parts: Part[] }>("/parts", {}, token);
+  const response = await cachedGet<{ parts: Part[] }>("/parts", token);
   return response.parts;
 }
 
@@ -155,11 +147,7 @@ export async function fetchParts(token: string): Promise<Part[]> {
  *  hierarchy-aware (Familie/Serie/Modell in either direction). Returns an
  *  empty list for bikes without an assigned node. */
 export async function fetchCompatibleParts(token: string, motorcycleId: number): Promise<Part[]> {
-  const response = await fetchFromBackend<{ parts: Part[] }>(
-    `/parts?motorcycleId=${motorcycleId}`,
-    {},
-    token,
-  );
+  const response = await cachedGet<{ parts: Part[] }>(`/parts?motorcycleId=${motorcycleId}`, token);
   return response.parts;
 }
 
@@ -172,11 +160,7 @@ export async function fetchPublicParts(
   if (query) params.set("query", query);
   if (seriesId != null) params.set("seriesId", String(seriesId));
   const suffix = params.size > 0 ? `?${params.toString()}` : "";
-  const response = await fetchFromBackend<{ parts: PublicPart[] }>(
-    `/parts/public${suffix}`,
-    {},
-    token,
-  );
+  const response = await cachedGet<{ parts: PublicPart[] }>(`/parts/public${suffix}`, token);
   return response.parts;
 }
 
@@ -318,11 +302,7 @@ export async function lookupBmwbikePart(
 
 export async function fetchPartStocks(token: string, partId?: number): Promise<PartStock[]> {
   const suffix = partId != null ? `?partId=${partId}` : "";
-  const response = await fetchFromBackend<{ partStocks: PartStock[] }>(
-    `/part-stocks${suffix}`,
-    {},
-    token,
-  );
+  const response = await cachedGet<{ partStocks: PartStock[] }>(`/part-stocks${suffix}`, token);
   return response.partStocks;
 }
 
@@ -363,6 +343,7 @@ export async function deletePartStock(token: string, id: number): Promise<boolea
 export async function fetchPartConsumptions(
   token: string,
   filter?: { partId?: number; maintenanceRecordId?: number },
+  options?: { fresh?: boolean },
 ): Promise<PartConsumption[]> {
   const params = new URLSearchParams();
   if (filter?.partId != null) params.set("partId", String(filter.partId));
@@ -370,10 +351,10 @@ export async function fetchPartConsumptions(
     params.set("maintenanceRecordId", String(filter.maintenanceRecordId));
   }
   const suffix = params.size > 0 ? `?${params.toString()}` : "";
-  const response = await fetchFromBackend<{ partConsumptions: PartConsumption[] }>(
+  const response = await cachedGet<{ partConsumptions: PartConsumption[] }>(
     `/part-consumptions${suffix}`,
-    {},
     token,
+    options,
   );
   return response.partConsumptions;
 }
@@ -425,11 +406,7 @@ export async function fetchPartIssues(
   partId: number,
 ): Promise<PartIssueLink[] | null> {
   try {
-    const response = await fetchFromBackend<{ issues: PartIssueLink[] }>(
-      `/parts/${partId}/issues`,
-      {},
-      token,
-    );
+    const response = await cachedGet<{ issues: PartIssueLink[] }>(`/parts/${partId}/issues`, token);
     return Array.isArray(response.issues) ? response.issues : [];
   } catch (error) {
     rethrowRedirect(error);

@@ -48,7 +48,7 @@ import {
   updateTorqueSpecification,
   upsertTirePressure,
 } from "~/services/motorcycles";
-import { fetchFromBackend } from "~/utils/backend";
+import { cachedGet, fetchFromBackend } from "~/utils/backend";
 import { fetchMotorcycleDetailResponse } from "~/services/motorcycles";
 import {
   fetchCatalogTorqueSpecs,
@@ -107,7 +107,7 @@ export async function clientLoader({ request, params }: Route.ClientLoaderArgs) 
 
   const [response, allMotorcyclesResponse, tirePressure, motorcycleDetails] = await Promise.all([
     fetchMotorcycleDetailResponse<MotorcycleDetailResponse>(token, motorcycleId),
-    fetchFromBackend<{ motorcycles: MotorcycleListItem[] }>(`/motorcycles`, {}, token),
+    cachedGet<{ motorcycles: MotorcycleListItem[] }>(`/motorcycles`, token),
     getTirePressure(token, motorcycleId),
     listMotorcycleDetails(token, motorcycleId),
   ]);

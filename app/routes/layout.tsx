@@ -4,6 +4,7 @@ import { Header } from "~/components/header";
 import { Toaster } from "~/components/toast";
 import { endImpersonation, requireUser } from "~/services/auth";
 import { useUmami } from "~/components/umami-provider";
+import { useRefreshOnReturn } from "~/hooks/use-refresh-on-return";
 import { useEffect, useRef, useState } from "react";
 import { UserCog } from "lucide-react";
 
@@ -23,6 +24,7 @@ export default function Layout({ loaderData }: Route.ComponentProps) {
     window.location.assign("/settings/admin");
   };
   const { identifyUser } = useUmami();
+  useRefreshOnReturn();
   const location = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   const isFirstRender = useRef(true);

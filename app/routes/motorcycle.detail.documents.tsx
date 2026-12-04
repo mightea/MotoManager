@@ -18,7 +18,7 @@ import { EmptyState } from "~/components/empty-state";
 import { Modal } from "~/components/modal";
 import { AddDocumentForm } from "~/components/add-document-form";
 import { DeleteConfirmationDialog } from "~/components/delete-confirmation-dialog";
-import { fetchFromBackend } from "~/utils/backend";
+import { cachedGet } from "~/utils/backend";
 import { fetchMotorcycleDetailResponse } from "~/services/motorcycles";
 import { getDocumentsPayload } from "~/services/documents";
 import { computeMotorcycleHeaderStats } from "~/utils/motorcycle-header-stats";
@@ -74,7 +74,7 @@ export async function clientLoader({ request, params }: Route.ClientLoaderArgs) 
       motorcycleId,
     ),
     getDocumentsPayload(token) as Promise<DocumentsPayload>,
-    fetchFromBackend<{ motorcycles: Motorcycle[] }>(`/motorcycles`, {}, token),
+    cachedGet<{ motorcycles: Motorcycle[] }>(`/motorcycles`, token),
   ]);
 
   // Only depends on motoResponse — start the fetch before the sync work below.

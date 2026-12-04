@@ -1,4 +1,5 @@
-import { Link, useLocation } from "react-router";
+import { useLocation } from "react-router";
+import { PrefetchLink } from "~/components/prefetch-link";
 import clsx from "clsx";
 import type { NavItem } from "./header-nav-config";
 
@@ -19,9 +20,8 @@ export function HeaderDesktopNav({ items }: { items: NavItem[] }) {
 
           return (
             <li key={item.label} className="flex">
-              <Link
+              <PrefetchLink
                 to={item.href}
-                prefetch="intent"
                 aria-current={isActive ? "page" : undefined}
                 className={clsx(
                   "group relative flex flex-col items-start justify-end gap-0.5 px-3 pb-2 pt-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-sm",
@@ -49,7 +49,7 @@ export function HeaderDesktopNav({ items }: { items: NavItem[] }) {
                     isActive ? "scale-x-100" : "scale-x-0 group-hover:scale-x-50"
                   )}
                 />
-              </Link>
+              </PrefetchLink>
             </li>
           );
         })}

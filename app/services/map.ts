@@ -1,10 +1,10 @@
-import { fetchFromBackend } from "~/utils/backend";
+import { cachedGet } from "~/utils/backend";
 import { createDetailedReverseGeocoder } from "~/utils/reverse-geocode";
 import type { MapPayload } from "~/types/map";
 
 /** The server-side trip analysis (see `~/types/map`). Not cached: it's one call per visit. */
 export async function getMapData(token: string): Promise<MapPayload> {
-  return fetchFromBackend<MapPayload>("/map", {}, token);
+  return cachedGet<MapPayload>("/map", token);
 }
 
 /**

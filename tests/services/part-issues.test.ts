@@ -4,7 +4,12 @@ const mocks = vi.hoisted(() => ({ fetchFromBackend: vi.fn() }));
 
 vi.mock("~/utils/backend", async (importOriginal) => {
   const actual = await importOriginal<typeof import("~/utils/backend")>();
-  return { ...actual, fetchFromBackend: mocks.fetchFromBackend };
+  return {
+    ...actual,
+    fetchFromBackend: mocks.fetchFromBackend,
+    // The query cache is covered by its own tests; here every read hits the mock.
+    cachedGet: (path: string, token?: string | null) => mocks.fetchFromBackend(path, {}, token),
+  };
 });
 
 import { ApiError } from "~/utils/backend";

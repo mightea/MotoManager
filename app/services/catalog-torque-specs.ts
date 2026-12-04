@@ -1,5 +1,5 @@
 import type { CatalogTorqueSpecs } from "~/types/db";
-import { ApiError, fetchFromBackend, rethrowRedirect } from "~/utils/backend";
+import { ApiError, cachedGet, fetchFromBackend, rethrowRedirect } from "~/utils/backend";
 
 // Torque values in the model catalog (API migration 064). Every call
 // degrades: an older API answers 404, and the page then hides the catalog
@@ -12,11 +12,7 @@ export async function fetchCatalogTorqueSpecs(
   seriesId: number,
 ): Promise<CatalogTorqueSpecs | null> {
   try {
-    const response = await fetchFromBackend<Partial<CatalogTorqueSpecs>>(
-      `/model-series/${seriesId}/torque-specs`,
-      {},
-      token,
-    );
+    const response = await cachedGet<Partial<CatalogTorqueSpecs>>(`/model-series/${seriesId}/torque-specs`, token);
     return {
       torqueSpecs: response.torqueSpecs ?? [],
       contributions: response.contributions ?? [],

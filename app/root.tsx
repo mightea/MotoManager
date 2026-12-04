@@ -19,6 +19,8 @@ import {
 import { getTheme } from "~/utils/theme.client";
 import { Theme } from "~/utils/theme";
 import { getCurrentSession } from "~/services/auth";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "~/utils/query-client";
 import { useEffect } from "react";
 import clsx from "clsx";
 
@@ -139,15 +141,17 @@ export default function App() {
   }, []);
 
   return (
-    <ThemeProvider specifiedTheme={theme}>
-      <UmamiProvider>
-        <ConfirmProvider>
-          <AppWithTheme>
-            <Outlet />
-          </AppWithTheme>
-        </ConfirmProvider>
-      </UmamiProvider>
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider specifiedTheme={theme}>
+        <UmamiProvider>
+          <ConfirmProvider>
+            <AppWithTheme>
+              <Outlet />
+            </AppWithTheme>
+          </ConfirmProvider>
+        </UmamiProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
   );
 }
 

@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import type { Route } from "./+types/parts.detail";
 import { requireUser } from "~/services/auth";
-import { ApiError, fetchFromBackend } from "~/utils/backend";
+import { ApiError, cachedGet } from "~/utils/backend";
 import {
   createPartConsumption,
   createPartStock,
@@ -124,7 +124,7 @@ async function loadIssueLinks(
   }
   if (linkedIssues == null) return { linkedIssues: null, issueCandidates: [] };
 
-  const motorcycles = await fetchFromBackend<{ motorcycles: Motorcycle[] }>("/motorcycles", {}, token)
+  const motorcycles = await cachedGet<{ motorcycles: Motorcycle[] }>("/motorcycles", token)
     .then((response) => response.motorcycles ?? [])
     .catch((error) => {
       if (error instanceof Response) throw error;
@@ -135,7 +135,7 @@ async function loadIssueLinks(
   );
   const perBike = await Promise.all(
     withOpenIssues.map((bike) =>
-      fetchFromBackend<{ issues: Issue[] }>(`/motorcycles/${bike.id}/issues`, {}, token)
+      cachedGet<{ issues: Issue[] }>(`/motorcycles/${bike.id}/issues`, token)
         .then((response) => ({ bike, issues: response.issues ?? [] }))
         .catch((error) => {
           if (error instanceof Response) throw error;

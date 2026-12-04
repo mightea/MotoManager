@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Bike, Layers, Pencil, Plus, Trash2 } from "lucide-react";
 import type { Route } from "./+types/model-series";
 import { requireUser } from "~/services/auth";
-import { fetchFromBackend, ApiError } from "~/utils/backend";
+import { ApiError, cachedGet } from "~/utils/backend";
 import {
   createModelSeries,
   deleteModelSeries,
@@ -32,11 +32,7 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs) {
   const [{ modelSeries, torqueSpecCounts }, parts, motorcyclesResponse] = await Promise.all([
     fetchModelSeriesWithTorqueCounts(token),
     fetchParts(token).catch(() => []),
-    fetchFromBackend<{ motorcycles: { seriesId?: number | null }[] }>(
-      "/motorcycles",
-      {},
-      token,
-    ).catch(() => ({ motorcycles: [] })),
+    cachedGet<{ motorcycles: { seriesId?: number | null }[] }>("/motorcycles", token).catch(() => ({ motorcycles: [] })),
   ]);
   return data({
     modelSeries,

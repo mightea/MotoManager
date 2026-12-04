@@ -1,14 +1,11 @@
 import { redirect } from "react-router";
 import { getBackendUrl } from "~/config";
 import { clearSessionToken, consumeStashedAdminToken, getSessionToken } from "~/services/auth";
-import { invalidatePrefix } from "~/utils/request-cache";
+import { apiQueryKey, invalidateApiCache, queryClient } from "~/utils/query-client";
 
 /** Default per-request timeout so a hung backend fails fast instead of blocking a
  *  loader indefinitely. Callers can override by passing their own `signal`. */
 const DEFAULT_TIMEOUT_MS = 20_000;
-
-/** Cache-key prefix of the per-bike detail responses (see `fetchMotorcycleDetailResponse`). */
-export const MOTORCYCLE_DETAIL_CACHE_PREFIX = "motorcycle-detail:";
 
 /**
  * Typed error for non-OK backend responses. Carries the HTTP `status` so callers
@@ -44,11 +41,9 @@ export async function fetchFromBackend<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  // Nearly every write (maintenance, issues, owners, odometer, consumed parts,
-  // the bike itself) changes what `/motorcycles/{id}` returns, so any non-GET
-  // drops the cached bike details. Done centrally, and once the request has
-  // settled, so no mutation can forget it and a read racing the write is not
-  // kept.
+  // Any non-GET marks the cached reads stale (see `invalidateApiCache`). Done
+  // centrally, and once the request has settled, so no mutation can forget it
+  // and a read racing the write is not kept.
   const isWrite = (options.method ?? "GET").toUpperCase() !== "GET";
 
   let response: Response;
@@ -59,10 +54,10 @@ export async function fetchFromBackend<T>(
       // Respect a caller-supplied signal; otherwise apply a default timeout.
       signal: options.signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
     });
-    if (isWrite) invalidatePrefix(MOTORCYCLE_DETAIL_CACHE_PREFIX);
+    if (isWrite) invalidateApiCache();
   } catch (error) {
     // A timed-out write may still have been applied by the server.
-    if (isWrite) invalidatePrefix(MOTORCYCLE_DETAIL_CACHE_PREFIX);
+    if (isWrite) invalidateApiCache();
     // Network failure or timeout (AbortSignal.timeout → TimeoutError).
     const isTimeout = error instanceof DOMException && error.name === "TimeoutError";
     throw new ApiError(
@@ -95,6 +90,42 @@ export async function fetchFromBackend<T>(
   }
 
   return await response.json() as T;
+}
+
+/**
+ * `GET /api{path}` through the query cache: a response younger than the stale
+ * time is reused, concurrent callers share one request, and failures are never
+ * cached. This is what route loaders should read with.
+ *
+ * Pass `fresh: true` where a decision is made on the result (e.g. an action
+ * reconciling against the server's current state) — it always refetches, and
+ * still updates the cache.
+ *
+ * The result is shared between callers — treat it as read-only.
+ */
+export function cachedGet<T>(
+  path: string,
+  token?: string | null,
+  options: { staleTime?: number; fresh?: boolean } = {},
+): Promise<T> {
+  // An explicit `staleTime: undefined` would override the client default.
+  const staleTime = options.fresh ? 0 : options.staleTime;
+  return queryClient.fetchQuery({
+    queryKey: apiQueryKey(path, token),
+    queryFn: () => fetchFromBackend<T>(path, {}, token),
+    ...(staleTime === undefined ? {} : { staleTime }),
+  });
+}
+
+/**
+ * Warm the cache for `GET /api{path}` (link hover/focus). Never rejects, and
+ * does nothing while a fresh response is cached.
+ */
+export function prefetchGet(path: string, token?: string | null): Promise<void> {
+  return queryClient.prefetchQuery({
+    queryKey: apiQueryKey(path, token),
+    queryFn: () => fetchFromBackend<unknown>(path, {}, token),
+  });
 }
 
 /**

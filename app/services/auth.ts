@@ -1,13 +1,12 @@
 import { z } from "zod";
 import { type PublicUser, type UserRole } from "~/types/auth";
-import { fetchFromBackend } from "~/utils/backend";
-import { cachedFetch, clearRequestCache } from "~/utils/request-cache";
+import { cachedGet, fetchFromBackend } from "~/utils/backend";
+import { clearApiCache } from "~/utils/query-client";
 
 const STORAGE_KEY = "moto_auth_token";
 // While impersonating, the admin's own token is stashed here so it can be
 // restored when impersonation ends (or its 1h session expires with a 401).
 const ADMIN_STASH_KEY = "moto_admin_token";
-const SESSION_TTL_MS = 60_000;
 
 // Lenient runtime validation of the auth boundary: require only the essential
 // identity fields (so a valid-but-evolving backend response isn't rejected),
@@ -75,13 +74,13 @@ export function getSessionToken(): string | null {
 export function setSessionToken(token: string) {
   if (typeof window === "undefined") return;
   // The user (or their permissions) may have changed — drop all cached responses.
-  clearRequestCache();
+  clearApiCache();
   localStorage.setItem(STORAGE_KEY, token);
 }
 
 export function clearSessionToken() {
   if (typeof window === "undefined") return;
-  clearRequestCache();
+  clearApiCache();
   localStorage.removeItem(STORAGE_KEY);
   // A full sign-out ends any impersonation too - a stale stashed admin token
   // must not resurrect a session after the next 401.
@@ -142,9 +141,7 @@ export async function getCurrentSession(): Promise<AuthSession> {
   }
 
   try {
-    const response = await cachedFetch(`session:${token}`, SESSION_TTL_MS, () =>
-      fetchFromBackend<unknown>("/auth/me", {}, token),
-    );
+    const response = await cachedGet<unknown>("/auth/me", token);
 
     const parsed = meResponseSchema.safeParse(response);
     if (!parsed.success) {

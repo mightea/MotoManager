@@ -6,7 +6,7 @@ import { formatNumber, formatCurrency } from "~/utils/numberUtils";
 import { BarChart3, ChevronDown } from "lucide-react";
 import clsx from "clsx";
 import { useMemo, useState, Fragment } from "react";
-import { fetchFromBackend } from "~/utils/backend";
+import { cachedGet } from "~/utils/backend";
 import { EmptyState } from "~/components/empty-state";
 import { useTheme } from "~/components/theme-provider";
 import { SERIES_COLORS } from "~/utils/map-analysis";
@@ -54,7 +54,7 @@ export function meta() {
 
 export async function clientLoader({ request }: Route.ClientLoaderArgs) {
   const { token } = await requireUser(request);
-  const stats = await fetchFromBackend<FleetStatsPayload>("/stats/fleet", {}, token);
+  const stats = await cachedGet<FleetStatsPayload>("/stats/fleet", token);
   return data({ stats });
 }
 

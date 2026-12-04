@@ -1,9 +1,4 @@
-import {
-  MOTORCYCLE_DETAIL_CACHE_PREFIX,
-  fetchFromBackend,
-  rethrowRedirect,
-} from "~/utils/backend";
-import { cachedFetch, invalidatePrefix } from "~/utils/request-cache";
+import { cachedGet, fetchFromBackend, rethrowRedirect } from "~/utils/backend";
 import {
   type EditorIssue,
   type Issue,
@@ -26,23 +21,14 @@ import {
   type TorqueSpecification,
 } from "~/types/db";
 
-// The bike's four tabs (overview, documents, workshop data, parts) are sibling
-// routes that each need `/motorcycles/{id}` for the shared header. A short TTL
-// lets tab switches share one response; `fetchFromBackend` drops the entry on
-// every write, so the page never shows data older than its own last mutation.
-const MOTORCYCLE_DETAIL_TTL_MS = 30_000;
-
 /**
- * `GET /motorcycles/{id}` (bike + maintenance records, issues, previous owners),
- * shared across the bike's tabs. The result is shared between callers — treat
- * it as read-only.
+ * `GET /motorcycles/{id}` (bike + maintenance records, issues, previous owners).
+ * The bike's four tabs (overview, documents, workshop data, parts) are sibling
+ * routes that each need it for the shared header; through the query cache they
+ * share one response.
  */
 export function fetchMotorcycleDetailResponse<T>(token: string, motorcycleId: number): Promise<T> {
-  return cachedFetch(
-    `${MOTORCYCLE_DETAIL_CACHE_PREFIX}${token}:${motorcycleId}`,
-    MOTORCYCLE_DETAIL_TTL_MS,
-    () => fetchFromBackend<T>(`/motorcycles/${motorcycleId}`, {}, token),
-  );
+  return cachedGet<T>(`/motorcycles/${motorcycleId}`, token);
 }
 
 export async function createMotorcycle(
@@ -139,7 +125,6 @@ export async function createLocationRecord(
     method: "POST",
     body: JSON.stringify(values),
   }, token);
-  invalidatePrefix("locations:");
   return response.location;
 }
 
@@ -148,7 +133,6 @@ export async function createLocation(token: string, values: NewLocation) {
     method: "POST",
     body: JSON.stringify(values),
   }, token);
-  invalidatePrefix("locations:");
   return response.location;
 }
 
@@ -297,11 +281,7 @@ export async function listMotorcycleDetails(
   token: string,
   motorcycleId: number,
 ): Promise<MotorcycleDetail[]> {
-  const response = await fetchFromBackend<{ motorcycleDetails: MotorcycleDetail[] }>(
-    `/motorcycles/${motorcycleId}/details`,
-    {},
-    token,
-  );
+  const response = await cachedGet<{ motorcycleDetails: MotorcycleDetail[] }>(`/motorcycles/${motorcycleId}/details`, token);
   return response.motorcycleDetails ?? [];
 }
 
@@ -358,11 +338,7 @@ export async function getTirePressure(
   token: string,
   motorcycleId: number,
 ): Promise<TirePressure | null> {
-  const response = await fetchFromBackend<{ tirePressure: TirePressure | null }>(
-    `/motorcycles/${motorcycleId}/tire-pressure`,
-    {},
-    token,
-  );
+  const response = await cachedGet<{ tirePressure: TirePressure | null }>(`/motorcycles/${motorcycleId}/tire-pressure`, token);
   return response.tirePressure;
 }
 

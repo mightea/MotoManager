@@ -1,5 +1,4 @@
-import { fetchFromBackend } from "~/utils/backend";
-import { cachedFetch, invalidatePrefix } from "~/utils/request-cache";
+import { cachedGet, fetchFromBackend } from "~/utils/backend";
 import {
   type Document,
   type DocumentMotorcycle,
@@ -7,9 +6,7 @@ import {
 
 // The `/documents` payload ({ docs, allMotorcycles, assignments }) is read by both
 // the documents route and each motorcycle's documents tab — cache it so those
-// navigations share one request. `invalidateDocuments()` is called after every
-// document mutation.
-const DOCUMENTS_TTL_MS = 60_000;
+// navigations share one request.
 
 /**
  * One `/documents` docs row: the document plus its assigned motorcycle ids.
@@ -35,13 +32,7 @@ export interface DocumentsPayload {
 }
 
 export function getDocumentsPayload(token: string) {
-  return cachedFetch(`documents:${token}`, DOCUMENTS_TTL_MS, () =>
-    fetchFromBackend<DocumentsPayload>("/documents", {}, token),
-  );
-}
-
-export function invalidateDocuments() {
-  invalidatePrefix("documents:");
+  return cachedGet<DocumentsPayload>("/documents", token);
 }
 
 export function isPdfFile(file: File) {
@@ -91,6 +82,5 @@ export async function regenerateAllDocumentPreviews(token: string) {
     const result = await fetchFromBackend<{ message: string; docCount: number; motoCount: number }>("/admin/regenerate-previews", {
         method: "POST",
     }, token);
-    invalidateDocuments();
     return result;
 }

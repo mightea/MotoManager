@@ -5,7 +5,7 @@ import { fetchModelSeries } from "~/services/parts";
 import { getCurrencies, getUserSettings } from "~/services/settings";
 import { requireUser } from "~/services/auth";
 import { getUserPrefs, setUserPrefs } from "~/services/preferences";
-import { fetchFromBackend } from "~/utils/backend";
+import { cachedGet } from "~/utils/backend";
 import { type MotorcycleDashboardItem, normalizeDashboardStats } from "~/utils/home-stats";
 import type { Issue } from "~/types/db";
 
@@ -98,11 +98,7 @@ export async function clientLoader({ request: _request }: Route.ClientLoaderArgs
   const { user, token } = await requireUser(_request);
 
   const [dashboardData, currencies, modelSeries, settings] = await Promise.all([
-    fetchFromBackend<{ motorcycles?: MotorcycleDashboardItem[]; stats?: unknown }>(
-      "/home",
-      {},
-      token,
-    ),
+    cachedGet<{ motorcycles?: MotorcycleDashboardItem[]; stats?: unknown }>("/home", token),
     getCurrencies(),
     fetchModelSeries(token).catch(() => []),
     getUserSettings(token, user.id).catch(() => null),
@@ -118,7 +114,7 @@ export async function clientLoader({ request: _request }: Route.ClientLoaderArgs
     cards
       .filter((c) => (c.status ?? "active") === "active" && c.numberOfIssues > 0)
       .map((c) =>
-        fetchFromBackend<{ issues?: Issue[] }>(`/motorcycles/${c.id}/issues`, {}, token)
+        cachedGet<{ issues?: Issue[] }>(`/motorcycles/${c.id}/issues`, token)
           .then((r) => [c.id, r?.issues ?? []] as const)
           .catch(() => null),
       ),

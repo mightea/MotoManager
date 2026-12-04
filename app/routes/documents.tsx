@@ -14,8 +14,8 @@ import { useTheme } from "~/components/theme-provider";
 import { SERIES_COLORS } from "~/utils/map-analysis";
 import type { Motorcycle } from "~/types/db";
 import { DeleteConfirmationDialog } from "~/components/delete-confirmation-dialog";
-import { fetchFromBackend } from "~/utils/backend";
-import { getDocumentsPayload, invalidateDocuments } from "~/services/documents";
+import { cachedGet, fetchFromBackend } from "~/utils/backend";
+import { getDocumentsPayload } from "~/services/documents";
 import clsx from "clsx";
 import { documentTypeFilterOptions, matchesDocumentTypeFilter } from "~/utils/document-types";
 import { toast } from "~/hooks/use-toast";
@@ -48,7 +48,7 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs) {
 
   const [response, userMotosResponse] = await Promise.all([
     getDocumentsPayload(token) as Promise<DocumentsPayload>,
-    fetchFromBackend<{ motorcycles: Motorcycle[] }>("/motorcycles", {}, token),
+    cachedGet<{ motorcycles: Motorcycle[] }>("/motorcycles", token),
   ]);
 
   const userMotoIds = new Set(
@@ -74,7 +74,6 @@ export async function clientAction({ request }: Route.ClientActionArgs) {
         method: "POST",
         body: formData,
       }, token);
-      invalidateDocuments();
       return data({ success: true, intent: "create" });
     } catch (e) {
       return data({ error: e instanceof Error ? e.message : undefined, intent: "create" }, { status: 400 });
@@ -88,7 +87,6 @@ export async function clientAction({ request }: Route.ClientActionArgs) {
         method: "PUT",
         body: formData,
       }, token);
-      invalidateDocuments();
       return data({ success: true, intent: "update" });
     } catch (e) {
       return data({ error: e instanceof Error ? e.message : undefined, intent: "update" }, { status: 400 });
@@ -101,7 +99,6 @@ export async function clientAction({ request }: Route.ClientActionArgs) {
       await fetchFromBackend(`/documents/${id}`, {
         method: "DELETE",
       }, token);
-      invalidateDocuments();
       return data({ success: true, intent: "delete" });
     } catch (e) {
       return data({ error: e instanceof Error ? e.message : undefined, intent: "delete" }, { status: 400 });
