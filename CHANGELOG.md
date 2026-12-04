@@ -1,5 +1,26 @@
 # Changelog
 
+## [2026.12.0](https://github.com/mightea/MotoManager/compare/2026.11.6...2026.12.0) (2026-12-04)
+
+
+### ✨ Features
+
+* add garage name filter and jump-to command bar ([e7794e8](https://github.com/mightea/MotoManager/commit/e7794e85d9226d79e128942e6274261dd8fbcc64))
+* cache API reads with TanStack Query and prefetch on hover ([e370a7c](https://github.com/mightea/MotoManager/commit/e370a7cee585e74738d25c15e844f6a3b818d146))
+* remove server selector from login ([ed63af9](https://github.com/mightea/MotoManager/commit/ed63af9fb23a5f76cd1628e1c8abd08bf708bd3d))
+
+
+### 🐛 Bug Fixes
+
+* keep part cards inside the screen on mobile ([6afd9a8](https://github.com/mightea/MotoManager/commit/6afd9a89862bc11cf674f982a0b42a2d11a59409))
+* reload bike data once per change and show issue toasts ([2e5f62d](https://github.com/mightea/MotoManager/commit/2e5f62d153bd3e086369bad68c24e8f8e729241c))
+* reload the garage after adding a bike ([fe137ce](https://github.com/mightea/MotoManager/commit/fe137cef0f593bc95054a139cd2dd1a8ef9b3c67))
+
+
+### ✏️ Miscellaneous Chores
+
+* roll calver to 2026.12.0 ([b5fc0cd](https://github.com/mightea/MotoManager/commit/b5fc0cdb840bf82739c7af2390cc69a27ede349b))
+
 ## [2026.11.6](https://github.com/mightea/MotoManager/compare/2026.11.5...2026.11.6) (2026-11-18)
 
 
