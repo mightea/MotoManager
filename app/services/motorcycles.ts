@@ -1,5 +1,9 @@
-import { fetchFromBackend, rethrowRedirect } from "~/utils/backend";
-import { invalidatePrefix } from "~/utils/request-cache";
+import {
+  MOTORCYCLE_DETAIL_CACHE_PREFIX,
+  fetchFromBackend,
+  rethrowRedirect,
+} from "~/utils/backend";
+import { cachedFetch, invalidatePrefix } from "~/utils/request-cache";
 import {
   type EditorIssue,
   type Issue,
@@ -21,6 +25,25 @@ import {
   type TirePressure,
   type TorqueSpecification,
 } from "~/types/db";
+
+// The bike's four tabs (overview, documents, workshop data, parts) are sibling
+// routes that each need `/motorcycles/{id}` for the shared header. A short TTL
+// lets tab switches share one response; `fetchFromBackend` drops the entry on
+// every write, so the page never shows data older than its own last mutation.
+const MOTORCYCLE_DETAIL_TTL_MS = 30_000;
+
+/**
+ * `GET /motorcycles/{id}` (bike + maintenance records, issues, previous owners),
+ * shared across the bike's tabs. The result is shared between callers — treat
+ * it as read-only.
+ */
+export function fetchMotorcycleDetailResponse<T>(token: string, motorcycleId: number): Promise<T> {
+  return cachedFetch(
+    `${MOTORCYCLE_DETAIL_CACHE_PREFIX}${token}:${motorcycleId}`,
+    MOTORCYCLE_DETAIL_TTL_MS,
+    () => fetchFromBackend<T>(`/motorcycles/${motorcycleId}`, {}, token),
+  );
+}
 
 export async function createMotorcycle(
   token: string,

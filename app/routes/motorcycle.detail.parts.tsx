@@ -2,7 +2,8 @@ import { data, Link, useLocation, useParams } from "react-router";
 import { Layers, Package } from "lucide-react";
 import type { Route } from "./+types/motorcycle.detail.parts";
 import { requireUser } from "~/services/auth";
-import { fetchFromBackend, getBackendAssetUrl } from "~/utils/backend";
+import { getBackendAssetUrl } from "~/utils/backend";
+import { fetchMotorcycleDetailResponse } from "~/services/motorcycles";
 import {
   fetchCompatibleParts,
   fetchModelSeries,
@@ -43,10 +44,9 @@ export async function clientLoader({ request, params }: Route.ClientLoaderArgs) 
   }
 
   const [response, compatibleParts, modelSeries, stocks, storageLocations] = await Promise.all([
-    fetchFromBackend<{ motorcycle: Motorcycle; maintenanceRecords?: MaintenanceRecord[]; issues?: Pick<Issue, "odo">[]; previousOwners?: unknown[] }>(
-      `/motorcycles/${motorcycleId}`,
-      {},
+    fetchMotorcycleDetailResponse<{ motorcycle: Motorcycle; maintenanceRecords?: MaintenanceRecord[]; issues?: Pick<Issue, "odo">[]; previousOwners?: unknown[] }>(
       token,
+      motorcycleId,
     ),
     fetchCompatibleParts(token, motorcycleId).catch(() => [] as Part[]),
     fetchModelSeries(token).catch(() => [] as ModelSeries[]),

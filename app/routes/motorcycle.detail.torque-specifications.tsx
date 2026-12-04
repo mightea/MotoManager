@@ -49,6 +49,7 @@ import {
   upsertTirePressure,
 } from "~/services/motorcycles";
 import { fetchFromBackend } from "~/utils/backend";
+import { fetchMotorcycleDetailResponse } from "~/services/motorcycles";
 import {
   fetchCatalogTorqueSpecs,
   importCatalogTorqueSpecs,
@@ -105,7 +106,7 @@ export async function clientLoader({ request, params }: Route.ClientLoaderArgs) 
   }
 
   const [response, allMotorcyclesResponse, tirePressure, motorcycleDetails] = await Promise.all([
-    fetchFromBackend<MotorcycleDetailResponse>(`/motorcycles/${motorcycleId}`, {}, token),
+    fetchMotorcycleDetailResponse<MotorcycleDetailResponse>(token, motorcycleId),
     fetchFromBackend<{ motorcycles: MotorcycleListItem[] }>(`/motorcycles`, {}, token),
     getTirePressure(token, motorcycleId),
     listMotorcycleDetails(token, motorcycleId),
@@ -120,26 +121,16 @@ export async function clientLoader({ request, params }: Route.ClientLoaderArgs) 
       fabricationDate: m.fabricationDate ?? m.modelYear ?? null,
     }));
 
-  // The per-motorcycle spec fetches, the catalog lookups and the header stats
-  // are independent — run them together.
+  // The catalog lookups and the header stats are independent — run them
+  // together. Other bikes' specs load in the import dialog, on demand.
   const seriesId = response.motorcycle.seriesId ?? null;
-  const [otherSpecsResponses, headerStats, catalog, modelSeries] = await Promise.all([
-    Promise.all(
-      otherMotorcycles.map((m) =>
-        fetchFromBackend<{ torqueSpecs: TorqueSpecification[] }>(
-          `/motorcycles/${m.id}/torque-specs`,
-          {},
-          token,
-        ).catch(() => ({ torqueSpecs: [] as TorqueSpecification[] })),
-      ),
-    ),
+  const [headerStats, catalog, modelSeries] = await Promise.all([
     computeMotorcycleHeaderStats(response, token, user.id),
     // null = API without catalog torque values (older server) → feature hidden.
     seriesId != null ? fetchCatalogTorqueSpecs(token, seriesId) : Promise.resolve(null),
     seriesId != null ? fetchModelSeries(token).catch(() => []) : Promise.resolve([]),
   ]);
   const seriesNode = seriesId != null ? modelSeries.find((node) => node.id === seriesId) : undefined;
-  const otherSpecs = otherSpecsResponses.flatMap((r) => r.torqueSpecs ?? []);
   const hero = buildMotorcycleHero({
     motorcycle: response.motorcycle,
     maintenanceRecords: response.maintenanceRecords,
@@ -155,7 +146,6 @@ export async function clientLoader({ request, params }: Route.ClientLoaderArgs) 
     tirePressure,
     motorcycleDetails,
     allMotorcycles: otherMotorcycles,
-    otherSpecs,
     catalog,
     seriesName: seriesNode ? modelSeriesDisplayName(seriesNode) : null,
     printDate: new Date().toLocaleDateString("de-CH"),
@@ -403,7 +393,6 @@ export default function MotorcycleTorqueSpecificationsPage({ loaderData }: Route
     tirePressure,
     motorcycleDetails: detailsRaw = [],
     allMotorcycles: otherMotorcycles = [],
-    otherSpecs = [],
     catalog,
     seriesName,
     printDate,
@@ -1049,7 +1038,6 @@ export default function MotorcycleTorqueSpecificationsPage({ loaderData }: Route
         onClose={() => setIsImportModalOpen(false)}
         targetMotorcycleId={motorcycle.id}
         otherMotorcycles={otherMotorcycles}
-        otherSpecs={otherSpecs}
         existingSpecs={specs}
         catalogSpecs={catalogSpecs}
         initialSource={importSource}

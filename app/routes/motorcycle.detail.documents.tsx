@@ -4,7 +4,6 @@ import {
   Link,
   useFetcher,
   useParams,
-  useRevalidator,
   useLocation,
 } from "react-router";
 import type { Route } from "./+types/motorcycle.detail.documents";
@@ -20,6 +19,7 @@ import { Modal } from "~/components/modal";
 import { AddDocumentForm } from "~/components/add-document-form";
 import { DeleteConfirmationDialog } from "~/components/delete-confirmation-dialog";
 import { fetchFromBackend } from "~/utils/backend";
+import { fetchMotorcycleDetailResponse } from "~/services/motorcycles";
 import { getDocumentsPayload } from "~/services/documents";
 import { computeMotorcycleHeaderStats } from "~/utils/motorcycle-header-stats";
 import type { Issue, MaintenanceRecord, Motorcycle } from "~/types/db";
@@ -69,10 +69,9 @@ export async function clientLoader({ request, params }: Route.ClientLoaderArgs) 
   }
 
   const [motoResponse, docsResponse, userMotosResponse] = await Promise.all([
-    fetchFromBackend<{ motorcycle: Motorcycle; maintenanceRecords?: MaintenanceRecord[]; issues?: Pick<Issue, "odo">[]; previousOwners?: unknown[] }>(
-      `/motorcycles/${motorcycleId}`,
-      {},
+    fetchMotorcycleDetailResponse<{ motorcycle: Motorcycle; maintenanceRecords?: MaintenanceRecord[]; issues?: Pick<Issue, "odo">[]; previousOwners?: unknown[] }>(
       token,
+      motorcycleId,
     ),
     getDocumentsPayload(token) as Promise<DocumentsPayload>,
     fetchFromBackend<{ motorcycles: Motorcycle[] }>(`/motorcycles`, {}, token),
@@ -189,7 +188,6 @@ export default function MotorcycleDocumentsPage({ loaderData }: Route.ComponentP
   const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
   const [editingDocument, setEditingDocument] = useState<DocumentWithAssignment | null>(null);
   const editFetcher = useFetcher<{ success?: boolean }>();
-  const revalidator = useRevalidator();
 
   useEffect(() => {
     if (editFetcher.state === "idle" && editFetcher.data?.success) {
@@ -197,9 +195,8 @@ export default function MotorcycleDocumentsPage({ loaderData }: Route.ComponentP
       setIsEditorOpen(false);
       setDeleteConfirmationOpen(false);
       setEditingDocument(null);
-      revalidator.revalidate();
     }
-  }, [editFetcher.state, editFetcher.data, revalidator]);
+  }, [editFetcher.state, editFetcher.data]);
 
   const assignedIdsForEditing = editingDocument
     ? assignmentMap[editingDocument.id] ?? []

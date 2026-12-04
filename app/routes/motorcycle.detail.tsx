@@ -3,7 +3,6 @@ import { FormattedText } from "~/components/formatted-text";
 import {
   data,
   redirect,
-  useRevalidator,
   useActionData,
   useSubmit,
   useLocation,
@@ -60,6 +59,7 @@ import { PreviousOwnersDialog } from "~/components/previous-owners-dialog";
 import { MotorcycleInfoCard } from "~/components/motorcycle-info-card";
 import { Card, CardAction, CardHeading } from "~/components/card";
 import { fetchFromBackend } from "~/utils/backend";
+import { fetchMotorcycleDetailResponse } from "~/services/motorcycles";
 import { seriesMatchesBike } from "~/utils/series";
 import {
   createPartConsumption,
@@ -129,7 +129,7 @@ export async function clientLoader({ request, params }: Route.ClientLoaderArgs) 
   // consumption display; failures degrade to empty lists instead of blocking.
   const [response, settings, userLocations, currencies, allExpenses, modelSeries, parts, partConsumptions] =
     await Promise.all([
-      fetchFromBackend<MotorcycleDetailResponse>(`/motorcycles/${motorcycleId}`, {}, token),
+      fetchMotorcycleDetailResponse<MotorcycleDetailResponse>(token, motorcycleId),
       getUserSettings(token, user.id),
       getLocations(token, user.id),
       getCurrencies(),
@@ -1078,7 +1078,6 @@ export default function MotorcycleDetail({ loaderData }: Route.ComponentProps) {
   const [odometerChangeDialogOpen, setOdometerChangeDialogOpen] = useState(false);
   const [selectedOdometerChange, setSelectedOdometerChange] = useState<OdometerChange | null>(null);
   const [deleteOdometerChangeConfirmationOpen, setDeleteOdometerChangeConfirmationOpen] = useState(false);
-  const revalidator = useRevalidator();
   const actionData = useActionData<{ success?: boolean; error?: string; errors?: Record<string, string>; intent?: string; count?: number; failed?: number }>();
   const submit = useSubmit();
   const location = useLocation();
@@ -1110,15 +1109,6 @@ export default function MotorcycleDetail({ loaderData }: Route.ComponentProps) {
         switch (actionData.intent) {
           case "updateMotorcycle":
             toast.success("Motorrad aktualisiert");
-            break;
-          case "createIssue":
-            toast.success("Mangel erstellt");
-            break;
-          case "updateIssue":
-            toast.success("Mangel aktualisiert");
-            break;
-          case "deleteIssue":
-            toast.success("Mangel gelöscht");
             break;
           case "createMaintenance":
             toast.success("Eintrag erstellt");
@@ -1168,11 +1158,11 @@ export default function MotorcycleDetail({ loaderData }: Route.ComponentProps) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setMaintenanceDialogOpen(false);
       setSelectedPreviousOwner(null);
-      revalidator.revalidate();
+      // No manual revalidation: React Router reloads the route after every action.
     } else if (actionData && actionData.success === false && actionData.error) {
       toast.error("Fehler", actionData.error);
     }
-  }, [actionData, revalidator, trackEvent]);
+  }, [actionData, trackEvent]);
 
   const openIssueDialog = (issue: Issue | null) => {
     setSelectedIssue(issue);
@@ -1556,8 +1546,13 @@ export default function MotorcycleDetail({ loaderData }: Route.ComponentProps) {
         defaultOdo={lastKnownOdo}
         odometerChanges={odometerChanges}
         initialIssue={selectedIssue}
-        onIssueSaved={() => {
-          revalidator.revalidate();
+        onIssueSaved={(intent) => {
+          // The form submits through a fetcher, so its result never reaches
+          // `useActionData` — the toast has to be raised here. The route
+          // revalidates on its own after the fetcher action.
+          if (intent === "createIssue") toast.success("Mangel erstellt");
+          else if (intent === "updateIssue") toast.success("Mangel aktualisiert");
+          else if (intent === "deleteIssue") toast.success("Mangel gelöscht");
           setSelectedIssue(null);
         }}
       />

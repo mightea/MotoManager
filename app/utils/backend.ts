@@ -1,10 +1,14 @@
 import { redirect } from "react-router";
 import { getBackendUrl } from "~/config";
 import { clearSessionToken, consumeStashedAdminToken, getSessionToken } from "~/services/auth";
+import { invalidatePrefix } from "~/utils/request-cache";
 
 /** Default per-request timeout so a hung backend fails fast instead of blocking a
  *  loader indefinitely. Callers can override by passing their own `signal`. */
 const DEFAULT_TIMEOUT_MS = 20_000;
+
+/** Cache-key prefix of the per-bike detail responses (see `fetchMotorcycleDetailResponse`). */
+export const MOTORCYCLE_DETAIL_CACHE_PREFIX = "motorcycle-detail:";
 
 /**
  * Typed error for non-OK backend responses. Carries the HTTP `status` so callers
@@ -40,6 +44,13 @@ export async function fetchFromBackend<T>(
     headers.set("Content-Type", "application/json");
   }
 
+  // Nearly every write (maintenance, issues, owners, odometer, consumed parts,
+  // the bike itself) changes what `/motorcycles/{id}` returns, so any non-GET
+  // drops the cached bike details. Done centrally, and once the request has
+  // settled, so no mutation can forget it and a read racing the write is not
+  // kept.
+  const isWrite = (options.method ?? "GET").toUpperCase() !== "GET";
+
   let response: Response;
   try {
     response = await fetch(url, {
@@ -48,7 +59,10 @@ export async function fetchFromBackend<T>(
       // Respect a caller-supplied signal; otherwise apply a default timeout.
       signal: options.signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
     });
+    if (isWrite) invalidatePrefix(MOTORCYCLE_DETAIL_CACHE_PREFIX);
   } catch (error) {
+    // A timed-out write may still have been applied by the server.
+    if (isWrite) invalidatePrefix(MOTORCYCLE_DETAIL_CACHE_PREFIX);
     // Network failure or timeout (AbortSignal.timeout → TimeoutError).
     const isTimeout = error instanceof DOMException && error.name === "TimeoutError";
     throw new ApiError(
