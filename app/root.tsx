@@ -68,7 +68,8 @@ export function HydrateFallback() {
 //   • the backend + analytics + geocoder origins are runtime config, so
 //     `script-src`/`connect-src` fall back to `https:` here.
 // The complete, XSS-token-exfil-proof policy (nonces + pinned exact origins)
-// belongs at the hosting/edge layer — SECURITY.md gives a ready-to-use header.
+// is served as a header by the Docker image (Caddyfile + docker-entrypoint.sh,
+// inline scripts pinned by hash); see SECURITY.md.
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "base-uri 'self'",

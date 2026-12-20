@@ -17,7 +17,7 @@ ENV APP_VERSION=$APP_VERSION
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm build
+RUN pnpm build && node scripts/csp-hashes.mjs build/client/index.html > /app/csp-script-hashes
 
 # caddy publishes no alpine-versioned tags; 2-alpine tracks the latest
 # Alpine automatically (3.23 as of 2026-07).
@@ -26,6 +26,7 @@ ARG APP_VERSION=0.0.0
 ENV APP_VERSION=$APP_VERSION
 COPY --from=builder /app/build/client /usr/share/caddy
 COPY Caddyfile /etc/caddy/Caddyfile
+COPY --from=builder /app/csp-script-hashes /etc/caddy/csp-script-hashes
 COPY docker-entrypoint.sh /docker-entrypoint.sh
 # Non-root: the entrypoint writes config.js into the web root, and caddy keeps
 # state under /config and /data (XDG dirs set by the base image).

@@ -42,7 +42,25 @@ websocket) and is only a **baseline**, because a static single-page app cannot:
 - pin the exact backend / analytics / geocoder origins — they are **runtime config**
   (`window.ENV`), so the meta falls back to `https:` for `script-src`/`connect-src`.
 
-## Recommended: enforce the strict CSP at the edge
+## Shipped: the strict CSP as a header (Docker image)
+
+The Docker image already serves a strict policy as an HTTP header, built at
+container start by `docker-entrypoint.sh` and set in the `Caddyfile`:
+
+- `script-src 'self'` plus the **sha256 hashes** of the inline hydration scripts
+  (computed from the built `index.html` at image build by
+  `scripts/csp-hashes.mjs`, so no `'unsafe-inline'` and no nonces are needed: the
+  SPA build is static), plus the Umami origin when `UMAMI_SCRIPT_URL` is set;
+- `connect-src` pinned to `'self'`, the `BACKEND_URL` origin, Nominatim, the
+  BMWBike catalog API and the Umami origin;
+- `frame-ancestors 'none'` (plus `X-Frame-Options: DENY`) against clickjacking,
+  notably of `/oauth/consent`; `X-Content-Type-Options`, `Referrer-Policy`,
+  `Permissions-Policy`. HSTS belongs on the TLS-terminating proxy.
+
+When the app starts talking to a new origin, add it in `docker-entrypoint.sh`.
+The guidance below remains for hosting the static build somewhere else.
+
+## Elsewhere: enforce the strict CSP at the edge
 
 Set this as a real **HTTP response header** on the host/CDN/reverse proxy that
 serves the app's `index.html`, generating a fresh `nonce` per response and adding

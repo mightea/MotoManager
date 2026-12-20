@@ -8,6 +8,22 @@
     # is extensionless, so Caddy would not set one on its own).
     header /.well-known/apple-app-site-association Content-Type application/json
 
+    # Security headers. CSP is assembled by docker-entrypoint.sh from the
+    # runtime config (backend/analytics origins) and the build's inline-script
+    # hashes. HSTS is left to the TLS-terminating proxy in front of this.
+    header {
+        Content-Security-Policy "{$CSP}"
+        X-Frame-Options "DENY"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), payment=(), usb=()"
+        -Server
+    }
+
+    # config.js is rewritten at container start; never let a browser keep a
+    # stale copy.
+    header /config.js Cache-Control "no-store"
+
     try_files {path} /index.html
     file_server
 }
