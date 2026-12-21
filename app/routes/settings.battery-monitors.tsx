@@ -1,14 +1,17 @@
 import { Form, Link, useActionData, useLoaderData, useNavigation, useRevalidator, useSubmit } from "react-router";
 import { useState } from "react";
-import { ArrowLeft, BatteryCharging, KeyRound, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowLeft, BatteryCharging, Cpu, KeyRound, Plus, Trash2, TriangleAlert, Upload } from "lucide-react";
 import { requireUser } from "~/services/auth";
 import {
   createTelemetryToken,
+  deleteBatteryFirmware,
   deleteBatteryMonitor,
+  getBatteryFirmware,
   getBatteryMonitors,
   getTelemetryTokens,
   revokeTelemetryToken,
   updateBatteryMonitor,
+  uploadBatteryFirmware,
 } from "~/services/battery";
 import { ApiError, cachedGet } from "~/utils/backend";
 import {
@@ -36,13 +39,16 @@ export function meta() {
 }
 
 export async function clientLoader({ request }: Route.ClientLoaderArgs) {
-  const { token } = await requireUser(request);
-  const [monitors, telemetryTokens, motorcycles] = await Promise.all([
+  const { token, user } = await requireUser(request);
+  const isAdmin = user.role === "admin";
+  const [monitors, telemetryTokens, motorcycles, firmware] = await Promise.all([
     getBatteryMonitors(token),
     getTelemetryTokens(token),
     cachedGet<{ motorcycles: Motorcycle[] }>("/motorcycles", token).then((r) => r.motorcycles),
+    // Only admins manage the images; everyone else gets them through the app.
+    isAdmin ? getBatteryFirmware(token) : Promise.resolve([]),
   ]);
-  return { monitors, telemetryTokens, motorcycles };
+  return { monitors, telemetryTokens, motorcycles, firmware, isAdmin };
 }
 
 function describeApiError(e: unknown, fallback: string): string {
@@ -56,6 +62,9 @@ function describeApiError(e: unknown, fallback: string): string {
 }
 
 type ActionResult = { error: string } | { success: string } | { token: string; telemetryToken: TelemetryToken };
+
+/** Board variants, as the monitor's device info numbers them. */
+const FIRMWARE_HARDWARE: Record<number, string> = { 0: "DK mit Testplatine", 1: "Rev A" };
 
 const BATTERY_TYPES = Object.keys(BATTERY_TYPE_LABELS) as BatteryType[];
 
@@ -75,8 +84,33 @@ export async function clientAction({ request }: Route.ClientActionArgs): Promise
     }
   }
 
+  if (intent === "uploadFirmware") {
+    const file = formData.get("file");
+    if (!(file instanceof File) || file.size === 0) return { error: "Bitte eine Firmware-Datei wählen." };
+    try {
+      const firmware = await uploadBatteryFirmware(token, file, {
+        hardware: Number(formData.get("hardware") ?? 0) || 0,
+        notes: String(formData.get("notes") ?? "").trim(),
+      });
+      return { success: `Firmware ${firmware.version} hochgeladen.` };
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 409 || e.status === 400) && e.message) return { error: e.message };
+      if (e instanceof ApiError && e.status === 403) return { error: "Nur für Administratoren." };
+      return { error: describeApiError(e, "Firmware konnte nicht hochgeladen werden.") };
+    }
+  }
+
   const id = Number(formData.get("id"));
   if (!id) return { error: "Ungültige ID." };
+
+  if (intent === "deleteFirmware") {
+    try {
+      await deleteBatteryFirmware(token, id);
+      return { success: "Firmware gelöscht." };
+    } catch (e) {
+      return { error: describeApiError(e, "Firmware konnte nicht gelöscht werden.") };
+    }
+  }
 
   if (intent === "revokeToken") {
     try {
@@ -123,7 +157,7 @@ const fieldLabelClass =
   "font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-base-content/60 dark:text-navy-400";
 
 export default function BatteryMonitorsSettings() {
-  const { monitors, telemetryTokens, motorcycles } = useLoaderData<typeof clientLoader>();
+  const { monitors, telemetryTokens, motorcycles, firmware, isAdmin } = useLoaderData<typeof clientLoader>();
   const actionData = useActionData<typeof clientAction>();
   const navigation = useNavigation();
   const revalidator = useRevalidator();
@@ -138,6 +172,7 @@ export default function BatteryMonitorsSettings() {
 
   const isSubmitting = navigation.state === "submitting";
   const isCreating = isSubmitting && navigation.formData?.get("intent") === "createToken";
+  const isUploading = isSubmitting && navigation.formData?.get("intent") === "uploadFirmware";
   const telemetryUrl = getTelemetryUrl();
 
   const secret = createOpen && freshAction && "token" in freshAction ? freshAction : null;
@@ -284,6 +319,105 @@ export default function BatteryMonitorsSettings() {
           )}
         </div>
       </section>
+
+      {/* Firmware (admins) */}
+      {isAdmin && (
+        <section className={SECTION}>
+          <SectionHeader
+            icon={<Cpu className="h-5 w-5" />}
+            iconClass="bg-sky-100 text-sky-600 dark:bg-sky-900/30 dark:text-sky-400"
+            title="Firmware"
+            subtitle="Die App bietet jedem Monitor die neueste Version für seine Hardware an und lädt sie über Bluetooth."
+          />
+          <Form
+            key={firmware.length}
+            method="post"
+            encType="multipart/form-data"
+            className="mb-4 grid gap-3 rounded-xl border border-gray-100 bg-gray-50 p-4 sm:grid-cols-[1fr_13rem] dark:border-navy-700 dark:bg-navy-900"
+          >
+            <input type="hidden" name="intent" value="uploadFirmware" />
+            <div className="space-y-1.5">
+              <label htmlFor="firmware-file" className={fieldLabelClass}>
+                Signiertes Image (zephyr.signed.bin)
+              </label>
+              <input
+                id="firmware-file"
+                name="file"
+                type="file"
+                accept=".bin,application/octet-stream"
+                required
+                className={`${inputClass} file:mr-3 file:rounded-sm file:border-0 file:bg-primary/10 file:px-3 file:py-1 file:text-sm file:font-medium file:text-primary`}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="firmware-hardware" className={fieldLabelClass}>
+                Hardware
+              </label>
+              <select id="firmware-hardware" name="hardware" defaultValue="0" className={inputClass}>
+                {Object.entries(FIRMWARE_HARDWARE).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <label htmlFor="firmware-notes" className={fieldLabelClass}>
+                Was ist neu? (optional)
+              </label>
+              <input id="firmware-notes" name="notes" type="text" maxLength={1000} className={inputClass} />
+            </div>
+            <div className="flex justify-end sm:col-span-2">
+              <Button type="submit" variant="secondary" isLoading={isUploading} disabled={isSubmitting}>
+                <Upload className="mr-2 h-4 w-4" />
+                Hochladen
+              </Button>
+            </div>
+          </Form>
+          <div className="space-y-3">
+            {firmware.map((f) => (
+              <div
+                key={f.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50 p-4 dark:border-navy-700 dark:bg-navy-900"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground dark:text-white">
+                    <span className="font-mono">{f.version}</span>
+                    <span className="ml-2 text-secondary dark:text-navy-300">
+                      {FIRMWARE_HARDWARE[f.hardware] ?? `Hardware ${f.hardware}`}
+                    </span>
+                  </p>
+                  {f.notes && <p className="mt-0.5 text-sm text-base-content/80 dark:text-navy-200">{f.notes}</p>}
+                  <p className="mt-1 text-[11px] font-bold uppercase tracking-wider text-secondary/60 dark:text-navy-500">
+                    {formatDate(f.createdAt)} • {Math.round(f.size / 1024)} KB
+                    {f.fileName ? ` • ${f.fileName}` : ""}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  aria-label={`Firmware ${f.version} löschen`}
+                  disabled={isSubmitting}
+                  onClick={async () => {
+                    const ok = await confirmDialog({
+                      title: `Firmware ${f.version} löschen?`,
+                      description: "Die App bietet diese Version dann nicht mehr an. Monitore, die sie schon haben, laufen weiter.",
+                      confirmLabel: "Löschen",
+                    });
+                    if (!ok) return;
+                    submit({ intent: "deleteFirmware", id: String(f.id) }, { method: "post" });
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
+            {firmware.length === 0 && (
+              <p className="py-4 text-center text-sm text-secondary dark:text-navy-400">Noch keine Firmware hochgeladen.</p>
+            )}
+          </div>
+        </section>
+      )}
 
       <Modal
         isOpen={createOpen}

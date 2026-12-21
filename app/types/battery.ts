@@ -80,3 +80,16 @@ export interface TelemetryToken {
   lastUsedAt: string | null;
   revokedAt: string | null;
 }
+
+/** A firmware image for moto-monitor boards, as the server lists it. */
+export interface BatteryFirmware {
+  id: number;
+  /** Board variant from the monitor's device info (0 = DK with test board). */
+  hardware: number;
+  version: string;
+  fileName: string | null;
+  size: number;
+  sha256: string;
+  notes: string | null;
+  createdAt: string;
+}

@@ -1,5 +1,5 @@
 import { cachedGet, fetchFromBackend } from "~/utils/backend";
-import type { BatteryMonitor, BatteryMonitorWithLatest, BatteryType, TelemetryToken } from "~/types/battery";
+import type { BatteryFirmware, BatteryMonitor, BatteryMonitorWithLatest, BatteryType, TelemetryToken } from "~/types/battery";
 
 /** Every monitor of the user with its latest reading, assigned or not. */
 export async function getBatteryMonitors(token: string): Promise<BatteryMonitorWithLatest[]> {
@@ -49,4 +49,29 @@ export async function createTelemetryToken(
 
 export async function revokeTelemetryToken(token: string, id: number): Promise<void> {
   await fetchFromBackend<{ message: string }>(`/settings/telemetry-tokens/${id}`, { method: "DELETE" }, token);
+}
+
+/** Firmware images for the boards, newest version first. */
+export async function getBatteryFirmware(token: string): Promise<BatteryFirmware[]> {
+  return fetchFromBackend<BatteryFirmware[]>("/battery-firmware", {}, token);
+}
+
+/** Admin only. The file is the signed MCUboot image; its header carries the version. */
+export async function uploadBatteryFirmware(
+  token: string,
+  file: File,
+  values: { hardware: number; notes: string },
+): Promise<BatteryFirmware> {
+  const query = new URLSearchParams({ hardware: String(values.hardware), fileName: file.name });
+  if (values.notes) query.set("notes", values.notes);
+  return fetchFromBackend<BatteryFirmware>(
+    `/battery-firmware?${query}`,
+    { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } },
+    token,
+  );
+}
+
+/** Admin only. */
+export async function deleteBatteryFirmware(token: string, id: number): Promise<void> {
+  await fetchFromBackend<{ message: string }>(`/battery-firmware/${id}`, { method: "DELETE" }, token);
 }
