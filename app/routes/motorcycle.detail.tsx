@@ -30,6 +30,7 @@ import {
   type PreviousOwner
 } from "~/types/db";
 import { requireUser } from "~/services/auth";
+import BatterySummaryCard from "~/components/battery-card";
 import OpenIssuesCard from "~/components/open-issues-card";
 import { MaintenanceList } from "~/components/maintenance-list";
 import { MaintenanceDialog } from "~/components/maintenance-dialog";
@@ -1271,6 +1272,8 @@ export default function MotorcycleDetail({ loaderData }: Route.ComponentProps) {
             onAddIssue={() => openIssueDialog(null)}
             onIssueSelect={(issue) => openIssueDialog(issue)}
           />
+
+          <BatterySummaryCard motorcycleId={motorcycle.id} detailsHref={`${basePath}/battery`} />
 
           <div className="lg:hidden">
           <MotorcycleInfoCard

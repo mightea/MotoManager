@@ -21,6 +21,7 @@ export default [
     route("model-series", "routes/model-series.tsx"),
     route("settings", "routes/settings.tsx"),
     route("settings/api-tokens", "routes/settings.api-tokens.tsx"),
+    route("settings/battery-monitors", "routes/settings.battery-monitors.tsx"),
     route("oauth/consent", "routes/oauth.consent.tsx"),
     route("settings/admin", "routes/settings.admin.tsx"),
     route("settings/server-stats", "routes/settings.server-stats.tsx"),
@@ -28,6 +29,7 @@ export default [
     route("motorcycle/:slug/:id", "routes/motorcycle.detail.tsx"),
     route("motorcycle/:slug/:id/documents", "routes/motorcycle.detail.documents.tsx"),
     route("motorcycle/:slug/:id/torque-specs", "routes/motorcycle.detail.torque-specifications.tsx"),
+    route("motorcycle/:slug/:id/battery", "routes/motorcycle.detail.battery.tsx"),
     route("motorcycle/:slug/:id/parts", "routes/motorcycle.detail.parts.tsx"),
   ]),
 ] satisfies RouteConfig;

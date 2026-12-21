@@ -273,6 +273,7 @@ const SECTIONS: SettingsNavItem[] = [
   { id: "app", label: "iPhone-App" },
   { id: "konto", label: "Konto & Sicherheit" },
   { id: "ki", label: "KI-Zugriff (MCP)" },
+  { id: "batterie", label: "Batteriemonitore" },
   { id: "standorte", label: "Standorte" },
   { id: "intervalle", label: "Service-Intervalle" },
   { id: "ueber", label: "Über" },
@@ -338,6 +339,30 @@ export default function Settings() {
                 </div>
                 <span className="shrink-0 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-primary dark:text-primary-light">
                   Tokens →
+                </span>
+              </Link>
+            </Card>
+          </section>
+
+          <section id="batterie" aria-labelledby="batterie-h" className="scroll-mt-24">
+            <Card className="transition-colors hover:border-base-content/30 dark:hover:border-navy-500">
+              <Link
+                to="/settings/battery-monitors"
+                className="flex items-center gap-3 px-4 py-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
+              >
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <h2
+                    id="batterie-h"
+                    className="font-subdisplay text-[15px] leading-tight tracking-[0.06em] text-base-content dark:text-white"
+                  >
+                    Batteriemonitore
+                  </h2>
+                  <span className="text-sm text-base-content/70 dark:text-navy-300">
+                    moto-monitor einem Motorrad zuweisen und Relais-Tokens verwalten.
+                  </span>
+                </div>
+                <span className="shrink-0 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-primary dark:text-primary-light">
+                  Monitore →
                 </span>
               </Link>
             </Card>

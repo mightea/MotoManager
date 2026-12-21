@@ -25,6 +25,7 @@ export const BIKE_DESTINATIONS: readonly BikeDestination[] = [
   { id: "pressure", group: "Bereich", label: "Reifendruck", aliases: ["luftdruck", "reifen"], suffix: "/torque-specs#pressure-heading" },
   { id: "torque", group: "Bereich", label: "Anzugsmomente", aliases: ["drehmoment", "schrauben", "torque"], suffix: "/torque-specs#torque-heading" },
   { id: "parts", group: "Bereich", label: "Teile", aliases: ["ersatzteile"], suffix: "/parts" },
+  { id: "battery", group: "Bereich", label: "Batterie", aliases: ["akku", "spannung", "ladezustand"], suffix: "/battery" },
   { id: "edit", group: "Aktion", label: "Fahrzeug bearbeiten", aliases: ["einstellungen", "settings", "ändern", "kennzeichen", "vin"], suffix: "?open=edit" },
   { id: "maintenance", group: "Aktion", label: "Wartung erfassen", aliases: ["service", "eintrag", "tanken"], suffix: "?open=maintenance" },
   { id: "issue", group: "Aktion", label: "Mangel erfassen", aliases: ["defekt", "problem"], suffix: "?open=issue" },
