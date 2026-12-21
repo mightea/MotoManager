@@ -1,13 +1,26 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import clsx from "clsx";
-import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Area,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ReferenceArea,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { Card, CardBody, CardHeading } from "~/components/card";
 import { useTheme } from "~/components/theme-provider";
 import { useApiQuery } from "~/hooks/use-api-query";
 import type { BatteryEvent, BatteryHistoryPoint, MotorcycleBattery } from "~/types/battery";
 import {
   BATTERY_EVENT_LABELS,
+  BATTERY_STATE_LABELS,
+  batteryState,
   BATTERY_TYPE_LABELS,
   batteryStatus,
   CRANK_RATING_LABELS,
@@ -17,6 +30,8 @@ import {
   formatVoltage,
   HISTORY_RANGES,
   isStale,
+  stateSpans,
+  type BatteryState,
   type BatteryTone,
 } from "~/utils/battery";
 import { SERIES_COLORS } from "~/utils/map-analysis";
@@ -42,13 +57,23 @@ const DEFAULT_DAYS = 30;
 const dayFormatter = new Intl.DateTimeFormat("de-CH", { day: "2-digit", month: "2-digit" });
 const hourFormatter = new Intl.DateTimeFormat("de-CH", { weekday: "short", hour: "2-digit", minute: "2-digit" });
 
-type ChartRow = { time: number; voltage: number; range: [number, number] };
+type ChartRow = { time: number; voltage: number; range: [number, number]; state: BatteryState };
+
+/** Shading per state; parked time stays plain. */
+const STATE_COLORS = {
+  onCharger: SERIES_COLORS[2],
+  running: SERIES_COLORS[1],
+} as const;
+
+/** Above this many engine starts the marker lines would only be noise. */
+const MAX_CRANK_MARKERS = 60;
 
 function toRows(readings: BatteryHistoryPoint[]): ChartRow[] {
   return readings.map((r) => ({
     time: new Date(r.recordedAt).getTime(),
     voltage: r.voltage,
     range: [r.voltageMin, r.voltageMax],
+    state: batteryState(r),
   }));
 }
 
@@ -114,6 +139,15 @@ export function BatteryDetails({ motorcycleId, className }: { motorcycleId: numb
   const { theme } = useTheme();
   const mode = theme === "dark" ? "dark" : "light";
   const rows = useMemo(() => toRows(battery?.readings ?? []), [battery?.readings]);
+  const spans = useMemo(() => stateSpans(battery?.readings ?? []), [battery?.readings]);
+  const cranks = useMemo(() => {
+    const first = rows[0]?.time ?? 0;
+    const times = (battery?.events ?? [])
+      .filter((event) => event.kind === "crank")
+      .map((event) => new Date(event.occurredAt).getTime())
+      .filter((time) => time >= first);
+    return times.length <= MAX_CRANK_MARKERS ? times : [];
+  }, [battery?.events, rows]);
 
   if (!battery) return isPending ? null : <NoMonitor className={className} />;
   if (!battery.monitor) return <NoMonitor className={className} />;
@@ -167,7 +201,8 @@ export function BatteryDetails({ motorcycleId, className }: { motorcycleId: numb
         </dl>
 
         {rows.length > 1 ? (
-          <figure className="h-72">
+          <figure>
+            <div className="h-72">
             <figcaption className="sr-only">Batteriespannung in Volt, letzte {days} Tage</figcaption>
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={rows} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
@@ -203,6 +238,9 @@ export function BatteryDetails({ motorcycleId, className }: { motorcycleId: numb
                         </div>
                         <div className="font-numeric font-semibold tabular-nums text-base-content dark:text-white">
                           {formatVoltage(row.voltage)}
+                          <span className="ml-2 font-sans font-normal text-base-content/70 dark:text-navy-300">
+                            {BATTERY_STATE_LABELS[row.state]}
+                          </span>
                         </div>
                         {spread && (
                           <div className="tabular-nums text-base-content/70 dark:text-navy-300">
@@ -213,10 +251,58 @@ export function BatteryDetails({ motorcycleId, className }: { motorcycleId: numb
                     );
                   }}
                 />
+                {spans.map((span) => (
+                  <ReferenceArea
+                    key={`${span.state}-${span.from}`}
+                    x1={span.from}
+                    x2={span.to}
+                    fill={STATE_COLORS[span.state][mode]}
+                    fillOpacity={0.16}
+                    stroke="none"
+                    ifOverflow="hidden"
+                  />
+                ))}
+                {cranks.map((time) => (
+                  <ReferenceLine
+                    key={time}
+                    x={time}
+                    stroke={CHROME[mode].axis}
+                    strokeDasharray="2 3"
+                    strokeWidth={1}
+                    ifOverflow="hidden"
+                  />
+                ))}
                 <Area dataKey="range" stroke="none" fill={line} fillOpacity={0.18} isAnimationActive={false} />
                 <Line dataKey="voltage" stroke={line} strokeWidth={2} dot={false} isAnimationActive={false} />
               </ComposedChart>
             </ResponsiveContainer>
+            </div>
+            <ul className={clsx(CAPTION, "mt-2 flex flex-wrap gap-x-4 gap-y-1 text-base-content/70 dark:text-navy-300")}>
+              <li className="flex items-center gap-1.5">
+                <span aria-hidden="true" className="h-0.5 w-4" style={{ backgroundColor: line }} />
+                Spannung
+              </li>
+              {(["onCharger", "running"] as const).map((state) => (
+                <li key={state} className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="h-3 w-4 rounded-[2px]"
+                    style={{ backgroundColor: STATE_COLORS[state][mode], opacity: 0.35 }}
+                  />
+                  {BATTERY_STATE_LABELS[state]}
+                </li>
+              ))}
+              {cranks.length > 0 && (
+                <li className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="h-3 border-l border-dashed"
+                    style={{ borderColor: CHROME[mode].axis }}
+                  />
+                  Motorstart
+                </li>
+              )}
+            </ul>
           </figure>
         ) : (
           <p className="text-sm text-base-content/70 dark:text-navy-300">

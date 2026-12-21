@@ -115,3 +115,34 @@ export function formatPercent(value: number | null | undefined): string {
 export function formatTemperature(value: number | null | undefined): string {
   return value == null ? "–" : `${temperatureFormatter.format(value)} °C`;
 }
+
+export interface StateSpan {
+  state: Exclude<BatteryState, "parked">;
+  /** Epoch milliseconds. */
+  from: number;
+  to: number;
+}
+
+/**
+ * Stretches of the history spent on a charger or with the engine running,
+ * for shading the chart. A stretch lasts until the first later point in
+ * another state; one that is still on at the end stops at the last point.
+ */
+export function stateSpans(points: { recordedAt: string; isRunning: boolean | null; isCharging: boolean | null }[]): StateSpan[] {
+  const spans: StateSpan[] = [];
+  let open: StateSpan | null = null;
+  for (const point of points) {
+    const time = new Date(point.recordedAt).getTime();
+    if (isNaN(time)) continue;
+    const state = batteryState(point);
+    if (open) {
+      open.to = time;
+      if (open.state === state) continue;
+      spans.push(open);
+      open = null;
+    }
+    if (state !== "parked") open = { state, from: time, to: time };
+  }
+  if (open) spans.push(open);
+  return spans;
+}

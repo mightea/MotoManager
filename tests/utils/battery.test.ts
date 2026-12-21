@@ -6,6 +6,7 @@ import {
   formatPercent,
   formatVoltage,
   isStale,
+  stateSpans,
 } from "~/utils/battery";
 
 const parked = {
@@ -86,5 +87,40 @@ describe("formatting", () => {
     expect(formatVoltage(12.7)).toBe("12.70 V");
     expect(formatVoltage(null)).toBe("–");
     expect(formatPercent(84.6)).toBe("85 %");
+  });
+});
+
+describe("stateSpans", () => {
+  const point = (time: string, isRunning: boolean, isCharging: boolean) => ({
+    recordedAt: `2026-12-20T${time}:00Z`,
+    isRunning,
+    isCharging,
+  });
+  const at = (time: string) => Date.parse(`2026-12-20T${time}:00Z`);
+
+  it("finds rides and charger sessions and leaves parked time out", () => {
+    const spans = stateSpans([
+      point("08:00", false, false),
+      point("09:00", true, true),
+      point("09:30", true, true),
+      point("10:00", false, false),
+      point("12:00", false, true),
+      point("14:00", false, true),
+    ]);
+    expect(spans).toEqual([
+      { state: "running", from: at("09:00"), to: at("10:00") },
+      { state: "onCharger", from: at("12:00"), to: at("14:00") },
+    ]);
+  });
+
+  it("switches straight from running to the charger", () => {
+    const spans = stateSpans([point("09:00", true, true), point("10:00", false, true), point("11:00", false, false)]);
+    expect(spans.map((s) => s.state)).toEqual(["running", "onCharger"]);
+    expect(spans[0].to).toBe(at("10:00"));
+    expect(spans[1]).toEqual({ state: "onCharger", from: at("10:00"), to: at("11:00") });
+  });
+
+  it("returns nothing for a parked bike", () => {
+    expect(stateSpans([point("09:00", false, false), point("10:00", false, false)])).toEqual([]);
   });
 });
