@@ -1,5 +1,12 @@
 # Changelog
 
+## [2026.12.3](https://github.com/mightea/MotoManager/compare/2026.12.2...2026.12.3) (2026-12-21)
+
+
+### ✨ Features
+
+* firmware upload for battery monitors in settings ([3d4f22a](https://github.com/mightea/MotoManager/commit/3d4f22a1e1c8e9682fdf5b273fd08b086edc9132))
+
 ## [2026.12.2](https://github.com/mightea/MotoManager/compare/2026.12.1...2026.12.2) (2026-12-21)
 
 
