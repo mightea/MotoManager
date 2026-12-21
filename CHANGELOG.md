@@ -1,5 +1,13 @@
 # Changelog
 
+## [2026.12.2](https://github.com/mightea/MotoManager/compare/2026.12.1...2026.12.2) (2026-12-21)
+
+
+### ✨ Features
+
+* mark charger, running and engine starts in the battery chart ([371ab28](https://github.com/mightea/MotoManager/commit/371ab28ab528de29fdb3666d48cccb508cfdd459))
+* show the battery of a moto-monitor on the motorcycle pages ([59d65d3](https://github.com/mightea/MotoManager/commit/59d65d3b0c35ce4dc921c07fb4b91fbde297eb8b))
+
 ## [2026.12.1](https://github.com/mightea/MotoManager/compare/2026.12.0...2026.12.1) (2026-12-20)
 
 
