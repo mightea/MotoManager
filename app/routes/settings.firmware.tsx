@@ -10,6 +10,7 @@ import {
   uploadBatteryFirmware,
 } from "~/services/battery";
 import { parseChangelog } from "~/utils/changelog";
+import { summarizeInstallations } from "~/utils/firmware-installations";
 import { formatDate, formatDateTime, formatRelativeTime } from "~/utils/mcp";
 import { Button } from "~/components/button";
 import { useConfirm } from "~/components/confirm-provider";
@@ -277,18 +278,13 @@ export default function FirmwareSettings() {
 
 /** Which version the users' boards run, for judging whether a release has arrived. */
 function InstallationsSection({ installations }: { installations: FirmwareInstallation[] }) {
-  const outdated = installations.filter((i) => i.updateAvailable).length;
   return (
     <section className={SECTION} aria-labelledby="installations-h">
       <h2 id="installations-h" className={headingClass}>
         Installiert
       </h2>
       <p className="mb-4 text-sm text-secondary dark:text-navy-300">
-        {installations.length === 0
-          ? "Noch hat keine App einen Monitor gemeldet."
-          : `${installations.length} ${installations.length === 1 ? "Monitor" : "Monitore"}, ${
-              outdated === 0 ? "keiner" : outdated
-            } mit einer älteren Version als der angebotenen.`}
+        {summarizeInstallations(installations)}
       </p>
       {installations.length > 0 && (
         <div className="overflow-x-auto">
