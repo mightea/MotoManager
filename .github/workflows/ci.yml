@@ -79,7 +79,7 @@ jobs:
 
       - name: Post coverage comment
         if: always() && github.event_name == 'pull_request'
-        uses: marocchino/sticky-pull-request-comment@v3
+        uses: marocchino/sticky-pull-request-comment@v4
         with:
           header: frontend-coverage
           path: coverage-comment.md
