@@ -1,5 +1,12 @@
 # Changelog
 
+## [2026.12.6](https://github.com/mightea/MotoManager/compare/2026.12.5...2026.12.6) (2026-12-23)
+
+
+### 🐛 Bug Fixes
+
+* do not count monitors with an unknown firmware as current ([90d83d2](https://github.com/mightea/MotoManager/commit/90d83d230bf1600282b3be9d88c47879d0be74c2))
+
 ## [2026.12.5](https://github.com/mightea/MotoManager/compare/2026.12.4...2026.12.5) (2026-12-23)
 
 
