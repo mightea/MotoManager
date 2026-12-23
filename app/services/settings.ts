@@ -221,7 +221,7 @@ export async function getApiTokens(token: string): Promise<ApiToken[]> {
  */
 export async function createApiToken(
   token: string,
-  values: { name: string; scope?: ApiTokenScope; expiresInDays?: number },
+  values: { name: string; scope?: ApiTokenScope; expiresInDays?: number; firmwareAccess?: boolean },
 ): Promise<{ apiToken: ApiToken; token: string }> {
   return fetchFromBackend<{ apiToken: ApiToken; token: string }>(
     "/settings/api-tokens",

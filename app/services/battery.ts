@@ -51,22 +51,36 @@ export async function revokeTelemetryToken(token: string, id: number): Promise<v
   await fetchFromBackend<{ message: string }>(`/settings/telemetry-tokens/${id}`, { method: "DELETE" }, token);
 }
 
-/** Firmware images for the boards, newest version first. */
+/** Admin only. Firmware images for the boards with the drafts, newest version first. */
 export async function getBatteryFirmware(token: string): Promise<BatteryFirmware[]> {
-  return fetchFromBackend<BatteryFirmware[]>("/battery-firmware", {}, token);
+  return fetchFromBackend<BatteryFirmware[]>("/battery-firmware?includeDrafts=true", {}, token);
 }
 
 /** Admin only. The file is the signed MCUboot image; its header carries the version. */
 export async function uploadBatteryFirmware(
   token: string,
   file: File,
-  values: { hardware: number; notes: string },
+  values: { hardware: number; notes: string; draft: boolean },
 ): Promise<BatteryFirmware> {
   const query = new URLSearchParams({ hardware: String(values.hardware), fileName: file.name });
+  if (values.draft) query.set("draft", "true");
   if (values.notes) query.set("notes", values.notes);
   return fetchFromBackend<BatteryFirmware>(
     `/battery-firmware?${query}`,
     { method: "POST", body: file, headers: { "Content-Type": "application/octet-stream" } },
+    token,
+  );
+}
+
+/** Admin only. Publishes (`isPublished`), withdraws or describes an image; changes only the keys passed. */
+export async function updateBatteryFirmware(
+  token: string,
+  id: number,
+  values: { isPublished?: boolean; notes?: string },
+): Promise<BatteryFirmware> {
+  return fetchFromBackend<BatteryFirmware>(
+    `/battery-firmware/${id}`,
+    { method: "PUT", body: JSON.stringify(values) },
     token,
   );
 }

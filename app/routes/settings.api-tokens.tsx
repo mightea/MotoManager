@@ -44,6 +44,7 @@ import {
 } from "~/utils/mcp";
 import { Button } from "~/components/button";
 import { CopyField } from "~/components/copy-field";
+import { FirmwareAccessBadge, FirmwareAccessOption } from "~/components/firmware-access-option";
 import { Modal } from "~/components/modal";
 import { useConfirm } from "~/components/confirm-provider";
 import type { ApiToken, ApiTokenScope, McpAuditEntry, McpAuditOutcome } from "~/types/db";
@@ -59,13 +60,13 @@ export function meta() {
 const AUDIT_LIMIT = 50;
 
 export async function clientLoader({ request }: Route.ClientLoaderArgs) {
-  const { token } = await requireUser(request);
+  const { token, user } = await requireUser(request);
   // The audit log is secondary — if it fails the token list must still render.
   const [apiTokens, auditEntries] = await Promise.all([
     getApiTokens(token),
     getMcpAuditLog(token, AUDIT_LIMIT).catch((): McpAuditEntry[] => []),
   ]);
-  return { apiTokens, auditEntries };
+  return { apiTokens, auditEntries, isAdmin: user.role === "admin" };
 }
 
 function describeApiError(e: unknown, fallback: string): string {
@@ -94,13 +95,14 @@ export async function clientAction({ request }: Route.ClientActionArgs): Promise
     if (name.length > 64) return { error: "Name darf höchstens 64 Zeichen lang sein." };
     const scopeRaw = formData.get("scope");
     const scope: ApiTokenScope = scopeRaw === "write" ? "write" : "read";
+    const firmwareAccess = scope === "write" && formData.get("firmwareAccess") === "true";
     const expiresRaw = String(formData.get("expiresInDays") ?? "");
     const expiresInDays = expiresRaw === "" ? undefined : Number(expiresRaw);
     if (expiresInDays !== undefined && (!Number.isInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > 365)) {
       return { error: "Ablauf muss zwischen 1 und 365 Tagen liegen." };
     }
     try {
-      const created = await createApiToken(token, { name, scope, expiresInDays });
+      const created = await createApiToken(token, { name, scope, expiresInDays, firmwareAccess });
       return { token: created.token, apiToken: created.apiToken };
     } catch (e) {
       return { error: describeApiError(e, "Token konnte nicht erstellt werden.") };
@@ -124,7 +126,7 @@ export async function clientAction({ request }: Route.ClientActionArgs): Promise
 type CreatedSecret = { token: string; apiToken: ApiToken };
 
 export default function ApiTokensSettings() {
-  const { apiTokens, auditEntries } = useLoaderData<typeof clientLoader>();
+  const { apiTokens, auditEntries, isAdmin } = useLoaderData<typeof clientLoader>();
   const actionData = useActionData<typeof clientAction>();
   const navigation = useNavigation();
   const revalidator = useRevalidator();
@@ -234,7 +236,8 @@ export default function ApiTokensSettings() {
               <ScopeBadge scope="write" />
               <span>
                 zusätzlich Wartungen, Tankstopps, Probleme, Ausgaben und Teile anlegen.
-                Nie löschen, nie Admin-Funktionen.
+                Nie löschen, nie Admin-Funktionen
+                {isAdmin && " (ausser Monitor-Firmware, wenn du es erlaubst)"}.
               </span>
             </li>
           </ul>
@@ -402,7 +405,7 @@ export default function ApiTokensSettings() {
         {secret ? (
           <SecretView secret={secret} mcpUrl={mcpUrl} onDone={closeCreate} />
         ) : (
-          <CreateTokenForm error={formError} isCreating={isCreating} onCancel={closeCreate} />
+          <CreateTokenForm isAdmin={isAdmin} error={formError} isCreating={isCreating} onCancel={closeCreate} />
         )}
       </Modal>
     </div>
@@ -428,14 +431,18 @@ const fieldLabelClass =
   "font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-base-content/60 dark:text-navy-400";
 
 function CreateTokenForm({
+  isAdmin,
   error,
   isCreating,
   onCancel,
 }: {
+  isAdmin: boolean;
   error: string | null;
   isCreating: boolean;
   onCancel: () => void;
 }) {
+  const [scope, setScope] = useState<ApiTokenScope>("read");
+  const [firmwareAccess, setFirmwareAccess] = useState(false);
   return (
     <Form method="post" className="space-y-5">
       <input type="hidden" name="intent" value="createToken" />
@@ -476,7 +483,8 @@ function CreateTokenForm({
                 name="scope"
                 id={`apiTokenScope-${o.value}`}
                 value={o.value}
-                defaultChecked={o.value === "read"}
+                checked={scope === o.value}
+                onChange={() => setScope(o.value)}
                 className="radio radio-primary radio-sm"
               />
               <span className="text-sm font-medium text-base-content dark:text-white">{SCOPE_LABELS[o.value]}</span>
@@ -484,6 +492,9 @@ function CreateTokenForm({
             <p className="mt-1 pl-8 text-xs text-secondary dark:text-navy-300">{o.description}</p>
           </div>
         ))}
+        {isAdmin && scope === "write" && (
+          <FirmwareAccessOption checked={firmwareAccess} onChange={setFirmwareAccess} />
+        )}
       </fieldset>
 
       <div className="space-y-1.5">
@@ -599,6 +610,7 @@ function TokenRow({
           <div className="flex flex-wrap items-center gap-2">
             <p className="truncate text-sm font-medium text-foreground dark:text-white">{apiToken.name}</p>
             <ScopeBadge scope={apiToken.scope} />
+            {apiToken.firmwareAccess && <FirmwareAccessBadge />}
             {apiToken.kind === "oauth" && (
               <span
                 title="Über den OAuth-Anmeldedialog verbunden"

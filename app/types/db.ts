@@ -550,6 +550,8 @@ export interface ApiToken {
   /** `"personal"` for tokens minted under Settings, `"oauth"` for connections
    *  established through the OAuth consent flow. Absent on older backends. */
   kind?: "personal" | "oauth";
+  /** May manage moto-monitor firmware over MCP while its user is an admin. */
+  firmwareAccess?: boolean;
 }
 
 /** The verified OAuth client shown on the consent page (`GET /api/oauth/consent`). */
@@ -573,6 +575,8 @@ export interface OauthConsentRequest {
   codeChallenge: string;
   codeChallengeMethod: "S256";
   resource: string | null;
+  /** Admins only, with scope "write". */
+  firmwareAccess?: boolean;
   decision: "allow" | "deny";
 }
 

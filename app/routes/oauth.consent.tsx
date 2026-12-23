@@ -6,6 +6,7 @@ import { getOauthConsent, submitOauthConsent } from "~/services/settings";
 import { ApiError } from "~/utils/backend";
 import { SCOPE_LABELS } from "~/utils/mcp";
 import { Button } from "~/components/button";
+import { FirmwareAccessOption } from "~/components/firmware-access-option";
 import type { ApiTokenScope, OauthConsentClient } from "~/types/db";
 import type { PublicUser } from "~/types/auth";
 import type { Route } from "./+types/oauth.consent";
@@ -130,6 +131,8 @@ function ConsentForm({
 }) {
   const { user, request, client } = data;
   const [scope, setScope] = useState<ApiTokenScope>(request.requestedScope);
+  const [firmwareAccess, setFirmwareAccess] = useState(false);
+  const canManageFirmware = user.role === "admin" && scope === "write";
   const [pending, setPending] = useState<"allow" | "deny" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -150,6 +153,7 @@ function ConsentForm({
         clientId: request.clientId,
         redirectUri: request.redirectUri,
         scope,
+        firmwareAccess: canManageFirmware && firmwareAccess,
         state: request.state,
         codeChallenge: request.codeChallenge,
         codeChallengeMethod: "S256",
@@ -222,14 +226,23 @@ function ConsentForm({
             selected={scope === "write"}
             disabled={pending !== null}
             onSelect={setScope}
-            description="zusätzlich Wartungen, Tankstopps, Probleme, Ausgaben und Teile anlegen. Nie löschen, nie Admin-Funktionen."
+            description="zusätzlich Wartungen, Tankstopps, Probleme, Ausgaben und Teile anlegen. Nie löschen."
           />
+          {canManageFirmware && (
+            <FirmwareAccessOption
+              checked={firmwareAccess}
+              disabled={pending !== null}
+              onChange={setFirmwareAccess}
+            />
+          )}
         </fieldset>
 
         <p className="mt-5 flex items-start gap-2 text-xs text-secondary dark:text-navy-300">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
           <span>
-            Die Anwendung sieht ausschliesslich deine eigenen Daten. Du kannst den Zugriff
+            Die Anwendung sieht {canManageFirmware && firmwareAccess
+              ? "deine eigenen Daten und die Monitor-Firmware"
+              : "ausschliesslich deine eigenen Daten"}. Du kannst den Zugriff
             jederzeit unter{" "}
             <Link to="/settings/api-tokens" className="font-medium text-primary hover:underline">
               Einstellungen → KI-Zugriff (MCP)

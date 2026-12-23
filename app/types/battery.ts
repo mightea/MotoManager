@@ -92,4 +92,8 @@ export interface BatteryFirmware {
   sha256: string;
   notes: string | null;
   createdAt: string;
+  /** null for a draft, which only admins see. */
+  publishedAt: string | null;
+  /** false when the server has no key to check signatures against. */
+  signatureVerified: boolean;
 }

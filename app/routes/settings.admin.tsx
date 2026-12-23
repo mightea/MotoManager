@@ -380,6 +380,7 @@ export default function AdminSettings() {
     { id: "waehrungen", label: "Währungen", count: String(currencies.length) },
     ...(backups ? [{ id: "backups", label: "Backups", count: archiveCount != null ? String(archiveCount) : undefined }] : []),
     { id: "wartung", label: "Systemwartung" },
+    { id: "firmware", label: "Monitor-Firmware", count: "→", to: "/settings/firmware" },
     { id: "server-stats", label: "Server-Statistiken", count: "→", to: "/settings/server-stats" },
   ];
 

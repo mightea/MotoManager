@@ -26,6 +26,7 @@ export default [
     route("settings/admin", "routes/settings.admin.tsx"),
     route("settings/server-stats", "routes/settings.server-stats.tsx"),
     route("settings/backups", "routes/settings.backups.tsx"),
+    route("settings/firmware", "routes/settings.firmware.tsx"),
     route("motorcycle/:slug/:id", "routes/motorcycle.detail.tsx"),
     route("motorcycle/:slug/:id/documents", "routes/motorcycle.detail.documents.tsx"),
     route("motorcycle/:slug/:id/torque-specs", "routes/motorcycle.detail.torque-specifications.tsx"),
