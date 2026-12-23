@@ -1,5 +1,18 @@
 # Changelog
 
+## [2026.12.4](https://github.com/mightea/MotoManager/compare/2026.12.3...2026.12.4) (2026-12-23)
+
+
+### ✨ Features
+
+* fit the battery chart range to the recorded history ([78c18b2](https://github.com/mightea/MotoManager/commit/78c18b294ce0331ec1af4c64abf53118316df0f5))
+* publish and withdraw monitor firmware in the admin area ([39b7869](https://github.com/mightea/MotoManager/commit/39b78691ed8bbfa35255818ef4ad1af7841eacbf))
+
+
+### 🐛 Bug Fixes
+
+* show and edit very small exchange rates ([acefd89](https://github.com/mightea/MotoManager/commit/acefd89eb9b6a11c1d693987a031c4005cb2333d))
+
 ## [2026.12.3](https://github.com/mightea/MotoManager/compare/2026.12.2...2026.12.3) (2026-12-21)
 
 
