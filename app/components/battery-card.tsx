@@ -18,6 +18,7 @@ import { useTheme } from "~/components/theme-provider";
 import { useApiQuery } from "~/hooks/use-api-query";
 import type { BatteryEvent, BatteryHistoryPoint, MotorcycleBattery } from "~/types/battery";
 import {
+  availableRanges,
   BATTERY_EVENT_LABELS,
   BATTERY_STATE_LABELS,
   batteryState,
@@ -25,12 +26,18 @@ import {
   batteryStatus,
   CRANK_RATING_LABELS,
   crankRating,
+  DEFAULT_HISTORY_DAYS,
+  defaultHistoryDays,
   formatPercent,
   formatTemperature,
+  formatTimeTick,
   formatVoltage,
   HISTORY_RANGES,
   isStale,
+  MAX_HISTORY_DAYS,
   stateSpans,
+  timeTicks,
+  voltageTicks,
   type BatteryState,
   type BatteryTone,
 } from "~/utils/battery";
@@ -52,10 +59,8 @@ const TONE_TEXT: Record<BatteryTone, string> = {
 };
 
 const EVENTS_SHOWN = 30;
-const DEFAULT_DAYS = 30;
-
-const dayFormatter = new Intl.DateTimeFormat("de-CH", { day: "2-digit", month: "2-digit" });
-const hourFormatter = new Intl.DateTimeFormat("de-CH", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+/** Up to this many readings each one gets a dot, so a sparse line shows what was measured. */
+const MAX_DOTS = 40;
 
 type ChartRow = { time: number; voltage: number; range: [number, number]; state: BatteryState };
 
@@ -91,7 +96,7 @@ export default function BatterySummaryCard({
   detailsHref: string;
   className?: string;
 }) {
-  const { data: battery } = useApiQuery<MotorcycleBattery>(`/motorcycles/${motorcycleId}/battery?days=${DEFAULT_DAYS}`);
+  const { data: battery } = useApiQuery<MotorcycleBattery>(`/motorcycles/${motorcycleId}/battery?days=${DEFAULT_HISTORY_DAYS}`);
   if (!battery?.monitor) return null;
   const { monitor, latest } = battery;
   const status = batteryStatus(latest, isStale(monitor.lastSeenAt));
@@ -129,8 +134,19 @@ export default function BatterySummaryCard({
  * events. `null` while loading; a hint if the bike has no monitor.
  */
 export function BatteryDetails({ motorcycleId, className }: { motorcycleId: number; className?: string }) {
-  const [days, setDays] = useState(DEFAULT_DAYS);
-  const { data, isPending } = useApiQuery<MotorcycleBattery>(`/motorcycles/${motorcycleId}/battery?days=${days}`);
+  // The longest range tells how far the history goes back, and so which range to open with.
+  const { data: overview, isError: overviewFailed } = useApiQuery<MotorcycleBattery>(
+    `/motorcycles/${motorcycleId}/battery?days=${MAX_HISTORY_DAYS}`,
+  );
+  const firstReadingAt = overview?.readings[0]?.recordedAt;
+  const [chosenDays, setChosenDays] = useState<number | null>(null);
+  let days = chosenDays;
+  if (days == null && overview) days = defaultHistoryDays(firstReadingAt, overview.latest?.recordedAt);
+  if (days == null && overviewFailed) days = DEFAULT_HISTORY_DAYS;
+  const ranges = overviewFailed ? HISTORY_RANGES : availableRanges(firstReadingAt);
+  const { data, isPending } = useApiQuery<MotorcycleBattery>(
+    days == null ? null : `/motorcycles/${motorcycleId}/battery?days=${days}`,
+  );
   // Keep showing the previous range while the next one loads.
   const [shown, setShown] = useState<MotorcycleBattery | null>(null);
   if (data && data !== shown) setShown(data);
@@ -139,6 +155,17 @@ export function BatteryDetails({ motorcycleId, className }: { motorcycleId: numb
   const { theme } = useTheme();
   const mode = theme === "dark" ? "dark" : "light";
   const rows = useMemo(() => toRows(battery?.readings ?? []), [battery?.readings]);
+  const ticks = useMemo(
+    () => (rows.length > 1 ? timeTicks(rows[0].time, rows[rows.length - 1].time) : []),
+    [rows],
+  );
+  const voltages = useMemo(
+    () =>
+      rows.length > 1
+        ? voltageTicks(Math.min(...rows.map((row) => row.range[0])), Math.max(...rows.map((row) => row.range[1])))
+        : [],
+    [rows],
+  );
   const spans = useMemo(() => stateSpans(battery?.readings ?? []), [battery?.readings]);
   const cranks = useMemo(() => {
     const first = rows[0]?.time ?? 0;
@@ -157,22 +184,23 @@ export function BatteryDetails({ motorcycleId, className }: { motorcycleId: numb
   const status = batteryStatus(latest, stale);
   const rating = crankRating(latest?.crankMinimum, monitor.batteryType);
   const line = SERIES_COLORS[0][mode];
-  const formatTick = (time: number) => (days <= 7 ? hourFormatter : dayFormatter).format(new Date(time));
+  const rangeDescription = HISTORY_RANGES.find((range) => range.days === days)?.description;
 
   return (
     <Card className={className} accent={status.tone}>
       <CardHeading
         title="Batterie"
         meta={<span className={TONE_TEXT[status.tone]}>{status.label}</span>}
-        trailing={
+        trailing={ranges.length > 1 && (
           <fieldset className="flex items-center gap-1">
             <legend className="sr-only">Zeitraum</legend>
-            {HISTORY_RANGES.map((range) => (
+            {ranges.map((range) => (
               <button
                 key={range.days}
                 type="button"
+                title={range.description}
                 aria-pressed={days === range.days}
-                onClick={() => setDays(range.days)}
+                onClick={() => setChosenDays(range.days)}
                 className={clsx(
                   CAPTION,
                   "rounded-sm px-2 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
@@ -185,7 +213,7 @@ export function BatteryDetails({ motorcycleId, className }: { motorcycleId: numb
               </button>
             ))}
           </fieldset>
-        }
+        )}
       />
       <CardBody className="space-y-4">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
@@ -203,7 +231,7 @@ export function BatteryDetails({ motorcycleId, className }: { motorcycleId: numb
         {rows.length > 1 ? (
           <figure>
             <div className="h-72">
-            <figcaption className="sr-only">Batteriespannung in Volt, letzte {days} Tage</figcaption>
+            <figcaption className="sr-only">Batteriespannung in Volt, {rangeDescription}</figcaption>
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={rows} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
                 <CartesianGrid stroke={CHROME[mode].grid} vertical={false} />
@@ -212,14 +240,17 @@ export function BatteryDetails({ motorcycleId, className }: { motorcycleId: numb
                   type="number"
                   scale="time"
                   domain={["dataMin", "dataMax"]}
-                  tickFormatter={formatTick}
+                  ticks={ticks}
+                  tickFormatter={formatTimeTick}
                   tick={{ fill: CHROME[mode].axis, fontSize: 11 }}
                   tickLine={false}
                   axisLine={{ stroke: CHROME[mode].grid }}
-                  minTickGap={48}
+                  minTickGap={16}
                 />
                 <YAxis
-                  domain={[(min: number) => Math.floor(min * 2 - 0.5) / 2, (max: number) => Math.ceil(max * 2 + 0.5) / 2]}
+                  domain={[voltages[0], voltages[voltages.length - 1]]}
+                  ticks={voltages}
+                  interval={0}
                   tickFormatter={(v: number) => v.toFixed(1)}
                   tick={{ fill: CHROME[mode].axis, fontSize: 11 }}
                   tickLine={false}
@@ -273,7 +304,13 @@ export function BatteryDetails({ motorcycleId, className }: { motorcycleId: numb
                   />
                 ))}
                 <Area dataKey="range" stroke="none" fill={line} fillOpacity={0.18} isAnimationActive={false} />
-                <Line dataKey="voltage" stroke={line} strokeWidth={2} dot={false} isAnimationActive={false} />
+                <Line
+                  dataKey="voltage"
+                  stroke={line}
+                  strokeWidth={2}
+                  dot={rows.length <= MAX_DOTS ? { r: 3, fill: line, strokeWidth: 0 } : false}
+                  isAnimationActive={false}
+                />
               </ComposedChart>
             </ResponsiveContainer>
             </div>

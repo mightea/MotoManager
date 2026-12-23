@@ -15,12 +15,110 @@ export const BATTERY_EVENT_LABELS: Record<BatteryEventKind, string> = {
   chargeEnd: "Ladegerät getrennt",
 };
 
-export const HISTORY_RANGES: { days: number; label: string }[] = [
-  { days: 7, label: "7 T" },
-  { days: 30, label: "30 T" },
-  { days: 90, label: "90 T" },
-  { days: 365, label: "1 J" },
+export interface HistoryRange {
+  days: number;
+  label: string;
+  description: string;
+}
+
+/** Shortest first. */
+export const HISTORY_RANGES: HistoryRange[] = [
+  { days: 1, label: "24 h", description: "letzte 24 Stunden" },
+  { days: 7, label: "7 T", description: "letzte 7 Tage" },
+  { days: 30, label: "30 T", description: "letzte 30 Tage" },
+  { days: 90, label: "90 T", description: "letzte 90 Tage" },
+  { days: 365, label: "1 J", description: "letztes Jahr" },
 ];
+
+export const MAX_HISTORY_DAYS = HISTORY_RANGES[HISTORY_RANGES.length - 1].days;
+export const DEFAULT_HISTORY_DAYS = 30;
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * The ranges worth offering: up to the first one that holds the whole
+ * history. A longer one would show the same readings, only averaged more.
+ */
+export function availableRanges(firstReadingAt: string | null | undefined, now: number = Date.now()): HistoryRange[] {
+  const first = firstReadingAt ? new Date(firstReadingAt).getTime() : NaN;
+  if (isNaN(first)) return [];
+  const covering = HISTORY_RANGES.findIndex((range) => now - first <= range.days * DAY_MS);
+  return covering === -1 ? HISTORY_RANGES : HISTORY_RANGES.slice(0, covering + 1);
+}
+
+/**
+ * The range to open with: 30 days, less if the history is shorter, and more
+ * if the last reading is older than that (a bike in storage).
+ */
+export function defaultHistoryDays(
+  firstReadingAt: string | null | undefined,
+  lastReadingAt: string | null | undefined,
+  now: number = Date.now(),
+): number {
+  const ranges = availableRanges(firstReadingAt, now);
+  if (ranges.length === 0) return DEFAULT_HISTORY_DAYS;
+  const longest = ranges[ranges.length - 1].days;
+  const last = lastReadingAt ? new Date(lastReadingAt).getTime() : NaN;
+  if (now - last > DEFAULT_HISTORY_DAYS * DAY_MS) return longest;
+  return Math.min(longest, DEFAULT_HISTORY_DAYS);
+}
+
+const TICK_HOURS = [0.25, 0.5, 1, 2, 3, 6, 12];
+const TICK_DAYS = [1, 2, 7, 14, 30, 60];
+
+/** Round local times (quarter hours to days) between two times, at most about `max`. */
+export function timeTicks(from: number, to: number, max = 7): number[] {
+  const span = to - from;
+  if (!(span > 0)) return [];
+  const ticks: number[] = [];
+  const midnight = new Date(from);
+  midnight.setHours(0, 0, 0, 0);
+
+  const hours = TICK_HOURS.find((step) => span / (step * HOUR_MS) <= max);
+  if (hours != null) {
+    // Through the local calendar, so ticks stay on round hours when the clocks change.
+    for (let i = 0; ; i++) {
+      const tick = new Date(midnight);
+      tick.setMinutes(i * hours * 60);
+      const time = tick.getTime();
+      if (time > to) break;
+      if (time >= from && time !== ticks[ticks.length - 1]) ticks.push(time);
+    }
+    return ticks;
+  }
+
+  const days = TICK_DAYS.find((step) => span / (step * DAY_MS) <= max) ?? TICK_DAYS[TICK_DAYS.length - 1];
+  const tick = midnight;
+  if (tick.getTime() < from) tick.setDate(tick.getDate() + 1);
+  for (; tick.getTime() <= to; tick.setDate(tick.getDate() + days)) ticks.push(tick.getTime());
+  return ticks;
+}
+
+const VOLTAGE_STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10];
+/** A flat line stays flat: the axis never spans less than this. */
+const MIN_VOLTAGE_SPAN = 0.5;
+
+/** Evenly spaced round voltages that enclose all values; the outer two bound the axis. */
+export function voltageTicks(min: number, max: number): number[] {
+  const padding = Math.max(0, MIN_VOLTAGE_SPAN - (max - min)) / 2;
+  const low = min - padding;
+  const high = max + padding;
+  const step = VOLTAGE_STEPS.find((s) => (high - low) / s <= 5) ?? VOLTAGE_STEPS[VOLTAGE_STEPS.length - 1];
+  const first = Math.floor(low / step + 1e-6);
+  const last = Math.ceil(high / step - 1e-6);
+  return Array.from({ length: last - first + 1 }, (_, i) => Number(((first + i) * step).toFixed(1)));
+}
+
+const tickDayFormatter = new Intl.DateTimeFormat("de-CH", { day: "2-digit", month: "2-digit" });
+const tickTimeFormatter = new Intl.DateTimeFormat("de-CH", { hour: "2-digit", minute: "2-digit" });
+
+/** The date at midnight, otherwise the time: a day boundary reads as one. */
+export function formatTimeTick(time: number): string {
+  const date = new Date(time);
+  const isMidnight = date.getHours() === 0 && date.getMinutes() === 0;
+  return (isMidnight ? tickDayFormatter : tickTimeFormatter).format(date);
+}
 
 /** Where relays post readings. */
 export function getTelemetryUrl(): string {

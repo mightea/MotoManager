@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  availableRanges,
   batteryState,
   batteryStatus,
   crankRating,
+  defaultHistoryDays,
   formatPercent,
+  formatTimeTick,
   formatVoltage,
   isStale,
   stateSpans,
+  timeTicks,
+  voltageTicks,
 } from "~/utils/battery";
 
 const parked = {
@@ -122,5 +127,69 @@ describe("stateSpans", () => {
 
   it("returns nothing for a parked bike", () => {
     expect(stateSpans([point("09:00", false, false), point("10:00", false, false)])).toEqual([]);
+  });
+});
+
+describe("history ranges", () => {
+  const now = Date.parse("2026-12-20T12:00:00Z");
+  const ago = (days: number) => new Date(now - days * 86_400_000).toISOString();
+  const offered = (days: number) => availableRanges(ago(days), now).map((range) => range.days);
+
+  it("offers no range beyond the one that holds the whole history", () => {
+    expect(offered(0.5)).toEqual([1]);
+    expect(offered(3)).toEqual([1, 7]);
+    expect(offered(20)).toEqual([1, 7, 30]);
+    expect(offered(500)).toEqual([1, 7, 30, 90, 365]);
+    expect(availableRanges(undefined, now)).toEqual([]);
+  });
+
+  it("opens with 30 days, or less while the history is short", () => {
+    expect(defaultHistoryDays(ago(0.5), ago(0), now)).toBe(1);
+    expect(defaultHistoryDays(ago(3), ago(0), now)).toBe(7);
+    expect(defaultHistoryDays(ago(20), ago(0), now)).toBe(30);
+    expect(defaultHistoryDays(ago(200), ago(0), now)).toBe(30);
+    expect(defaultHistoryDays(undefined, undefined, now)).toBe(30);
+  });
+
+  it("reaches back far enough if the last reading is old", () => {
+    expect(defaultHistoryDays(ago(80), ago(45), now)).toBe(90);
+  });
+});
+
+describe("timeTicks", () => {
+  const at = (day: number, hour = 0, minute = 0) => new Date(2026, 11, day, hour, minute).getTime();
+
+  it("lands on round local hours within a day", () => {
+    expect(timeTicks(at(20, 9, 10), at(20, 14, 20))).toEqual([10, 11, 12, 13, 14].map((hour) => at(20, hour)));
+  });
+
+  it("lands on midnights over several days", () => {
+    expect(timeTicks(at(14, 9), at(20, 14))).toEqual([15, 16, 17, 18, 19, 20].map((day) => at(day)));
+  });
+
+  it("stays at a readable number for every range", () => {
+    for (const days of [0.05, 1, 3, 7, 30, 90, 365]) {
+      const count = timeTicks(at(1, 5), at(1, 5) + days * 86_400_000).length;
+      expect(count).toBeGreaterThanOrEqual(3);
+      expect(count).toBeLessThanOrEqual(8);
+    }
+    expect(timeTicks(at(1), at(1))).toEqual([]);
+  });
+
+  it("names the day at midnight and the time otherwise", () => {
+    expect(formatTimeTick(at(20))).toBe("20.12.");
+    expect(formatTimeTick(at(20, 6))).toBe("06:00");
+  });
+});
+
+describe("voltageTicks", () => {
+  it("uses round, even steps around the values", () => {
+    expect(voltageTicks(12.38, 14.2)).toEqual([12, 12.5, 13, 13.5, 14, 14.5]);
+    expect(voltageTicks(9.8, 14.4)).toEqual([9, 10, 11, 12, 13, 14, 15]);
+  });
+
+  it("does not blow up a flat line", () => {
+    const ticks = voltageTicks(12.6, 12.6);
+    expect(ticks[ticks.length - 1] - ticks[0]).toBeGreaterThanOrEqual(0.5);
   });
 });
