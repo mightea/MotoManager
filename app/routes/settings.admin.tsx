@@ -40,7 +40,7 @@ import type { PublicUser } from "~/types/auth";
 import { ApiError, fetchFromBackend } from "~/utils/backend";
 import { getVersion } from "~/config";
 import { formatNumber } from "~/utils/numberUtils";
-import { formatRatesStand, rateExample, ratesAsOf } from "~/utils/currency-rates";
+import { formatRate, formatRatesStand, rateExample, ratesAsOf } from "~/utils/currency-rates";
 import { toast } from "~/hooks/use-toast";
 import {
   DATE_TIME,
@@ -766,7 +766,7 @@ function CurrenciesCard({ currencies, isRefreshing }: { currencies: CurrencySett
       <SectionHead
         id="waehrungen-h"
         title="Währungen"
-        // The server fetches every rate relative to CHF (frankfurter, from=CHF)
+        // The server fetches every rate relative to CHF (frankfurter, base=CHF)
         // and refreshes them daily; "Stand" is the stalest non-base rate.
         description={`Basis CHF · Kurse automatisch · ${formatRatesStand(ratesAsOf(currencies))}`}
         actions={
@@ -838,7 +838,7 @@ function CurrenciesCard({ currencies, isRefreshing }: { currencies: CurrencySett
                       <input
                         type="number"
                         name="conversionFactor"
-                        step="0.0001"
+                        step="any"
                         defaultValue={currency.conversionFactor}
                         required
                         className={INPUT}
@@ -873,7 +873,7 @@ function CurrenciesCard({ currencies, isRefreshing }: { currencies: CurrencySett
                   )}
                 </span>
                 <span className="font-mono font-bold text-base-content dark:text-white">
-                  {formatNumber(currency.conversionFactor, 2)}
+                  {formatRate(currency.conversionFactor)}
                 </span>
                 <span className="flex gap-1">
                   <IconButton label={`Währung ${currency.code} bearbeiten`} onClick={() => setEditingCurrencyId(currency.id)}>

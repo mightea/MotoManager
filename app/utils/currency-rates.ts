@@ -33,13 +33,24 @@ export function formatRatesStand(asOf: Date | null): string {
 }
 
 /**
- * A worked example of a rate, e.g. "€ 100 ≈ CHF 91". `conversionFactor` is CHF
+ * A conversion factor for display: two decimals normally, three significant
+ * digits for weak currencies (UGX 0.0001995 would otherwise read "0.00").
+ */
+export function formatRate(factor: number): string {
+  if (!(factor > 0 && factor < 0.1)) return formatNumber(factor, 2);
+  return new Intl.NumberFormat("en-US", { maximumSignificantDigits: 3 }).format(factor);
+}
+
+/**
+ * A worked example of a rate, e.g. "€ 100 ≈ CHF 91". The amount grows tenfold
+ * until the result is a readable one ("USh 10’000 ≈ CHF 2.00"). `conversionFactor` is CHF
  * per one unit of the currency — the API and every normaliser multiply a
  * foreign amount by it to get CHF. Null for the base currency.
  */
 export function rateExample(currency: Pick<CurrencySetting, "code" | "symbol" | "conversionFactor">, amount = 100): string | null {
   if (currency.code === DEFAULT_CURRENCY_CODE) return null;
   if (!Number.isFinite(currency.conversionFactor) || currency.conversionFactor <= 0) return null;
+  while (amount * currency.conversionFactor < 0.5) amount *= 10;
   const chf = amount * currency.conversionFactor;
   // Whole francs read best; small results (weak currencies) keep the Rappen.
   const decimals = chf < 10 ? 2 : 0;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CurrencySetting } from "~/types/db";
-import { formatRatesStand, rateExample, ratesAsOf } from "~/utils/currency-rates";
+import { formatRate, formatRatesStand, rateExample, ratesAsOf } from "~/utils/currency-rates";
 
 const currency = (code: string, overrides: Partial<CurrencySetting> = {}): CurrencySetting => ({
   id: 1,
@@ -40,6 +40,18 @@ describe("ratesAsOf", () => {
   });
 });
 
+describe("formatRate", () => {
+  it("uses two decimals for ordinary rates", () => {
+    expect(formatRate(1)).toBe("1.00");
+    expect(formatRate(0.9255)).toBe("0.93");
+  });
+
+  it("keeps significant digits for weak currencies", () => {
+    expect(formatRate(1 / 5123)).toBe("0.000195");
+    expect(formatRate(0.0055)).toBe("0.0055");
+  });
+});
+
 describe("formatRatesStand", () => {
   it("formats dd.mm.yyyy HH:mm", () => {
     expect(formatRatesStand(new Date(2026, 10, 9, 8, 5))).toBe("Stand: 09.11.2026 08:05");
@@ -57,6 +69,10 @@ describe("rateExample", () => {
 
   it("keeps Rappen for weak currencies", () => {
     expect(rateExample({ code: "JPY", symbol: "¥", conversionFactor: 0.0055 })).toBe("¥ 100 ≈ CHF 0.55");
+  });
+
+  it("scales the amount up for very weak currencies", () => {
+    expect(rateExample({ code: "UGX", symbol: "USh", conversionFactor: 1 / 5012 })).toBe("USh 10’000 ≈ CHF 2.00");
   });
 
   it("has no example for the base currency or a broken factor", () => {
