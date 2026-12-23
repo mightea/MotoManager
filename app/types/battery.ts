@@ -31,6 +31,9 @@ export interface BatteryMonitor {
   name: string | null;
   batteryType: BatteryType | null;
   firmwareVersion: string | null;
+  /** Board variant; null until an app that can read it reported it. */
+  hardware: number | null;
+  firmwareReportedAt: string | null;
   lastSeenAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -90,10 +93,31 @@ export interface BatteryFirmware {
   fileName: string | null;
   size: number;
   sha256: string;
+  /** What is new, one change per line starting with "- ". */
   notes: string | null;
   createdAt: string;
   /** null for a draft, which only admins see. */
   publishedAt: string | null;
   /** false when the server has no key to check signatures against. */
   signatureVerified: boolean;
+}
+
+/** Which firmware one user's board runs (admins only). */
+export interface FirmwareInstallation {
+  monitorId: number;
+  monitorName: string | null;
+  userId: number;
+  username: string;
+  userName: string | null;
+  /** Make and model; null for a board without a bike. */
+  motorcycle: string | null;
+  /** null until reported, like `hardware`. */
+  firmwareVersion: string | null;
+  hardware: number | null;
+  firmwareReportedAt: string | null;
+  lastSeenAt: string | null;
+  /** Newest published version for this hardware. */
+  latestVersion: string | null;
+  /** null when it cannot be told. */
+  updateAvailable: boolean | null;
 }

@@ -1,5 +1,12 @@
 import { cachedGet, fetchFromBackend } from "~/utils/backend";
-import type { BatteryFirmware, BatteryMonitor, BatteryMonitorWithLatest, BatteryType, TelemetryToken } from "~/types/battery";
+import type {
+  BatteryFirmware,
+  BatteryMonitor,
+  BatteryMonitorWithLatest,
+  BatteryType,
+  FirmwareInstallation,
+  TelemetryToken,
+} from "~/types/battery";
 
 /** Every monitor of the user with its latest reading, assigned or not. */
 export async function getBatteryMonitors(token: string): Promise<BatteryMonitorWithLatest[]> {
@@ -54,6 +61,16 @@ export async function revokeTelemetryToken(token: string, id: number): Promise<v
 /** Admin only. Firmware images for the boards with the drafts, newest version first. */
 export async function getBatteryFirmware(token: string): Promise<BatteryFirmware[]> {
   return fetchFromBackend<BatteryFirmware[]>("/battery-firmware?includeDrafts=true", {}, token);
+}
+
+/** Admin only. Which firmware the boards of all users run. */
+export async function getFirmwareInstallations(token: string): Promise<FirmwareInstallation[]> {
+  const response = await fetchFromBackend<{ installations: FirmwareInstallation[] }>(
+    "/battery-firmware/installations",
+    {},
+    token,
+  );
+  return response.installations;
 }
 
 /** Admin only. The file is the signed MCUboot image; its header carries the version. */

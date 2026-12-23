@@ -442,6 +442,7 @@ function MonitorRow({
         <span title={monitor.lastSeenAt ? formatDateTime(monitor.lastSeenAt) : undefined}>
           {formatRelativeTime(monitor.lastSeenAt)}
         </span>
+        {monitor.firmwareVersion && <> • Firmware {monitor.firmwareVersion}</>}
       </p>
 
       <Form method="post" className="mt-3 grid grid-cols-1 items-end gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">

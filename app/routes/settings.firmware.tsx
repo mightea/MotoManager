@@ -5,13 +5,15 @@ import { requireAdmin, requireUser } from "~/services/auth";
 import {
   deleteBatteryFirmware,
   getBatteryFirmware,
+  getFirmwareInstallations,
   updateBatteryFirmware,
   uploadBatteryFirmware,
 } from "~/services/battery";
-import { formatDate, formatDateTime } from "~/utils/mcp";
+import { parseChangelog } from "~/utils/changelog";
+import { formatDate, formatDateTime, formatRelativeTime } from "~/utils/mcp";
 import { Button } from "~/components/button";
 import { useConfirm } from "~/components/confirm-provider";
-import type { BatteryFirmware } from "~/types/battery";
+import type { BatteryFirmware, FirmwareInstallation } from "~/types/battery";
 import type { Route } from "./+types/settings.firmware";
 
 export function meta() {
@@ -23,14 +25,16 @@ export function meta() {
 
 /** Board variants, as the monitor's device info numbers them. */
 const HARDWARE: Record<number, string> = { 0: "DK mit Testplatine", 1: "Rev A" };
-const MAX_NOTES = 1000;
+const MAX_NOTES = 4000;
+const NOTES_PLACEHOLDER = "- Erkennt den Motorstart zuverlässiger\n- Braucht geparkt weniger Strom";
 
 const hardwareLabel = (hardware: number) => HARDWARE[hardware] ?? `Hardware ${hardware}`;
 
 export async function clientLoader({ request }: Route.ClientLoaderArgs) {
   const { user, token } = await requireUser(request);
   requireAdmin(user);
-  return { firmware: await getBatteryFirmware(token) };
+  const [firmware, installations] = await Promise.all([getBatteryFirmware(token), getFirmwareInstallations(token)]);
+  return { firmware, installations };
 }
 
 type ActionResult = { error: string } | { success: string };
@@ -64,7 +68,7 @@ export async function clientAction({ request }: Route.ClientActionArgs): Promise
     }
     if (intent === "saveNotes") {
       await updateBatteryFirmware(token, id, { notes });
-      return { success: "Beschreibung gespeichert." };
+      return { success: "Änderungen gespeichert." };
     }
     if (intent === "delete") {
       await deleteBatteryFirmware(token, id);
@@ -85,7 +89,7 @@ const fieldLabelClass =
 const headingClass = "font-display text-xl uppercase tracking-wide text-base-content dark:text-white";
 
 export default function FirmwareSettings() {
-  const { firmware } = useLoaderData<typeof clientLoader>();
+  const { firmware, installations } = useLoaderData<typeof clientLoader>();
   const actionData = useActionData<typeof clientAction>();
   const navigation = useNavigation();
   const submit = useSubmit();
@@ -201,9 +205,16 @@ export default function FirmwareSettings() {
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <label htmlFor="firmware-notes" className={fieldLabelClass}>
-              Was ist neu? (optional, erscheint in der App)
+              Was ist neu? (eine Änderung pro Zeile, erscheint in der App)
             </label>
-            <textarea id="firmware-notes" name="notes" rows={2} maxLength={MAX_NOTES} className={inputClass} />
+            <textarea
+              id="firmware-notes"
+              name="notes"
+              rows={4}
+              maxLength={MAX_NOTES}
+              placeholder={NOTES_PLACEHOLDER}
+              className={inputClass}
+            />
           </div>
           <div className="flex justify-end sm:col-span-2">
             <Button type="submit" isLoading={isUploading} disabled={isSubmitting}>
@@ -213,6 +224,8 @@ export default function FirmwareSettings() {
           </div>
         </Form>
       </section>
+
+      <InstallationsSection installations={installations} />
 
       <section className={SECTION} aria-labelledby="versions-h">
         <h2 id="versions-h" className={`${headingClass} mb-4`}>
@@ -230,6 +243,7 @@ export default function FirmwareSettings() {
                   title: `Firmware ${f.version} veröffentlichen?`,
                   description:
                     `Alle Nutzer mit „${hardwareLabel(f.hardware)}“ und einer älteren Version bekommen sie in der App angeboten.` +
+                    (f.notes ? "" : " Es ist noch nicht beschrieben, was neu ist.") +
                     (f.signatureVerified
                       ? ""
                       : " Die Signatur ist nicht geprüft: Ist das Image falsch signiert, lehnen die Monitore es ab."),
@@ -257,6 +271,94 @@ export default function FirmwareSettings() {
           <p className="py-4 text-center text-sm text-secondary dark:text-navy-400">Noch keine Firmware hochgeladen.</p>
         )}
       </section>
+    </div>
+  );
+}
+
+/** Which version the users' boards run, for judging whether a release has arrived. */
+function InstallationsSection({ installations }: { installations: FirmwareInstallation[] }) {
+  const outdated = installations.filter((i) => i.updateAvailable).length;
+  return (
+    <section className={SECTION} aria-labelledby="installations-h">
+      <h2 id="installations-h" className={headingClass}>
+        Installiert
+      </h2>
+      <p className="mb-4 text-sm text-secondary dark:text-navy-300">
+        {installations.length === 0
+          ? "Noch hat keine App einen Monitor gemeldet."
+          : `${installations.length} ${installations.length === 1 ? "Monitor" : "Monitore"}, ${
+              outdated === 0 ? "keiner" : outdated
+            } mit einer älteren Version als der angebotenen.`}
+      </p>
+      {installations.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-base-300/70 dark:border-navy-700">
+                {["Nutzer", "Motorrad", "Version", "Gemeldet"].map((label) => (
+                  <th key={label} scope="col" className={`${fieldLabelClass} py-2 pr-4`}>
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-base-300/50 dark:divide-navy-700/60">
+              {installations.map((i) => (
+                <tr key={i.monitorId} className="align-top text-base-content dark:text-white">
+                  <td className="py-2.5 pr-4">{i.userName || i.username}</td>
+                  <td className="py-2.5 pr-4">
+                    {i.motorcycle ?? <span className="text-secondary dark:text-navy-400">Nicht zugewiesen</span>}
+                    {i.monitorName && (
+                      <span className="block text-xs text-secondary dark:text-navy-400">{i.monitorName}</span>
+                    )}
+                  </td>
+                  <td className="py-2.5 pr-4">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      {i.firmwareVersion ? (
+                        <span className="font-mono">{i.firmwareVersion}</span>
+                      ) : (
+                        <span className="text-secondary dark:text-navy-400">Unbekannt</span>
+                      )}
+                      {i.updateAvailable && (
+                        <span className="rounded-full bg-warning/15 px-2.5 py-0.5 text-[11px] text-warning">
+                          Update auf {i.latestVersion}
+                        </span>
+                      )}
+                    </span>
+                    {i.hardware != null && (
+                      <span className="block text-xs text-secondary dark:text-navy-400">{hardwareLabel(i.hardware)}</span>
+                    )}
+                  </td>
+                  <td
+                    className="whitespace-nowrap py-2.5 text-secondary dark:text-navy-300"
+                    title={i.firmwareReportedAt ? formatDateTime(i.firmwareReportedAt) : undefined}
+                  >
+                    {formatRelativeTime(i.firmwareReportedAt)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Changelog({ notes }: { notes: string }) {
+  return (
+    <div className="mt-3 space-y-1.5 text-sm text-base-content/80 dark:text-navy-200">
+      {parseChangelog(notes).map((block) =>
+        block.kind === "text" ? (
+          <p key={block.text}>{block.text}</p>
+        ) : (
+          <ul key={block.items.join()} className="list-disc space-y-1 pl-5 marker:text-primary">
+            {block.items.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        ),
+      )}
     </div>
   );
 }
@@ -329,7 +431,7 @@ function FirmwareRow({
             variant="ghost"
             size="icon"
             className="h-8 w-8"
-            aria-label={`Beschreibung von ${f.version} bearbeiten`}
+            aria-label={`Was ist neu in ${f.version} bearbeiten`}
             aria-expanded={editing}
             disabled={disabled}
             onClick={() => setEditing(!editing)}
@@ -362,8 +464,9 @@ function FirmwareRow({
           <textarea
             id={`notes-${f.id}`}
             name="notes"
-            rows={3}
+            rows={6}
             maxLength={MAX_NOTES}
+            placeholder={NOTES_PLACEHOLDER}
             defaultValue={f.notes ?? ""}
             className={inputClass}
           />
@@ -376,10 +479,12 @@ function FirmwareRow({
             </Button>
           </div>
         </Form>
+      ) : f.notes ? (
+        <Changelog notes={f.notes} />
       ) : (
-        f.notes && (
-          <p className="mt-2 whitespace-pre-line text-sm text-base-content/80 dark:text-navy-200">{f.notes}</p>
-        )
+        <p className="mt-3 text-sm italic text-secondary dark:text-navy-400">
+          Noch nicht beschrieben, was neu ist.
+        </p>
       )}
     </li>
   );
