@@ -1,5 +1,12 @@
 # Changelog
 
+## [2026.12.5](https://github.com/mightea/MotoManager/compare/2026.12.4...2026.12.5) (2026-12-23)
+
+
+### ✨ Features
+
+* show firmware changelogs and installed versions in the admin area ([4a42ab5](https://github.com/mightea/MotoManager/commit/4a42ab55144c9db3c6abd3464e10485cac26e4f3))
+
 ## [2026.12.4](https://github.com/mightea/MotoManager/compare/2026.12.3...2026.12.4) (2026-12-23)
 
 
