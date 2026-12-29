@@ -1,5 +1,17 @@
 # Changelog
 
+## [2026.12.7](https://github.com/mightea/MotoManager/compare/2026.12.6...2026.12.7) (2026-12-29)
+
+
+### ✨ Features
+
+* show and enter a motorcycle's distances in miles ([9cbe58a](https://github.com/mightea/MotoManager/commit/9cbe58a925911aaea1934c73f0121010a4016f46))
+
+
+### 🐛 Bug Fixes
+
+* update es-toolkit to a version without the template injection flaw ([3c785d4](https://github.com/mightea/MotoManager/commit/3c785d4043dc6b378a24216c66b18f57ff95b7c3))
+
 ## [2026.12.6](https://github.com/mightea/MotoManager/compare/2026.12.5...2026.12.6) (2026-12-23)
 
 
