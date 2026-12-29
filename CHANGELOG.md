@@ -1,5 +1,12 @@
 # Changelog
 
+## [2026.12.8](https://github.com/mightea/MotoManager/compare/2026.12.7...2026.12.8) (2026-12-29)
+
+
+### ✏️ Miscellaneous Chores
+
+* update pnpm, parse5 and semver to patched versions ([d5892f8](https://github.com/mightea/MotoManager/commit/d5892f8daecc29e89f617ab4b6191cae2f17cdb3))
+
 ## [2026.12.7](https://github.com/mightea/MotoManager/compare/2026.12.6...2026.12.7) (2026-12-29)
 
 
