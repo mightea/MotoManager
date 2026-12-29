@@ -3,7 +3,8 @@ import type { Motorcycle, PreviousOwner } from "~/types/db";
 import { StatisticEntry } from "./statistic-entry";
 import { Card, CardHeading } from "./card";
 import { Button } from "./button";
-import { formatCurrency, formatNumber } from "~/utils/numberUtils";
+import { formatDistance, formatDistanceWithKm } from "~/utils/distance";
+import { formatCurrency } from "~/utils/numberUtils";
 
 interface MotorcycleInfoCardProps {
   motorcycle: Motorcycle;
@@ -62,6 +63,7 @@ export function MotorcycleInfoCard({
   variant = "summary",
   onShowDetails,
 }: MotorcycleInfoCardProps) {
+  const unit = motorcycle.odometerUnit ?? "km";
   // With an incomplete history the recorded owners no longer pin down a
   // definitive "N. Hand" position. Rather than surface an "unknown" chip in the
   // compact summary, we omit the hand label there entirely (the details view
@@ -72,7 +74,7 @@ export function MotorcycleInfoCard({
       : null;
 
   const summaryItems = [
-    hasPurchaseDate && kmDriven > 0 ? { label: "Gefahren seit Kauf", value: `${formatNumber(kmDriven)} km` } : null,
+    hasPurchaseDate && kmDriven > 0 ? { label: "Gefahren seit Kauf", value: formatDistance(kmDriven, unit) } : null,
     handLabel ? { label: "Besitz", value: handLabel } : null,
     ownershipLabel && yearsOwned > 0 ? { label: "Im Besitz seit", value: `${yearsOwned.toFixed(1)} Jahren` } : null,
     avgFuelConsumption ? { label: "Ø Verbrauch", value: `${avgFuelConsumption.toFixed(2)} L/100` } : null,
@@ -180,12 +182,12 @@ export function MotorcycleInfoCard({
               <StatisticEntry
                 icon={Route}
                 label="Ø Distanz / Tank"
-                value={avgTripDistance ? `${Math.round(avgTripDistance)} km` : null}
+                value={avgTripDistance ? formatDistance(Math.round(avgTripDistance), unit) : null}
               />
               <StatisticEntry
                 icon={Navigation2}
                 label="Theoretische Reichweite"
-                value={estimatedRange ? `~ ${Math.round(estimatedRange)} km` : null}
+                value={estimatedRange ? `~ ${formatDistance(Math.round(estimatedRange), unit)}` : null}
               />
             </div>
           )}
@@ -217,18 +219,25 @@ export function MotorcycleInfoCard({
             />
             <StatisticEntry
               icon={Gauge}
-              label="Anfangs-KM"
-              value={motorcycle.initialOdo > 0 ? `${formatNumber(motorcycle.initialOdo)} km` : null}
+              label={unit === "mi" ? "Anfangsstand" : "Anfangs-KM"}
+              value={motorcycle.initialOdo > 0 ? formatDistanceWithKm(motorcycle.initialOdo, unit) : null}
             />
+            {unit === "mi" && motorcycle.status !== "sold" && (
+              <StatisticEntry
+                icon={Gauge}
+                label="Aktueller Stand"
+                value={formatDistanceWithKm((motorcycle.initialOdo || 0) + kmDriven, unit)}
+              />
+            )}
             <StatisticEntry
               icon={Gauge}
               label="Distanz seit Kauf"
-              value={hasPurchaseDate ? `${formatNumber(kmDriven)} km` : null}
+              value={hasPurchaseDate ? formatDistance(kmDriven, unit) : null}
             />
             <StatisticEntry
               icon={Gauge}
-              label="Ø km / Jahr"
-              value={hasPurchaseDate && yearsOwned > 0.1 ? `${formatNumber(Math.round(avgKmPerYear))} km` : null}
+              label={`Ø ${unit} / Jahr`}
+              value={hasPurchaseDate && yearsOwned > 0.1 ? formatDistance(Math.round(avgKmPerYear), unit) : null}
             />
             {totalLifetimeCost !== undefined && (
               <StatisticEntry
@@ -260,8 +269,8 @@ export function MotorcycleInfoCard({
                 />
                 <StatisticEntry
                   icon={Gauge}
-                  label="Kilometerstand"
-                  value={typeof motorcycle.saleOdo === "number" ? `${formatNumber(motorcycle.saleOdo)} km` : null}
+                  label={unit === "mi" ? "Tachostand" : "Kilometerstand"}
+                  value={typeof motorcycle.saleOdo === "number" ? formatDistanceWithKm(motorcycle.saleOdo, unit) : null}
                 />
                 <StatisticEntry icon={Info} label="Käufer" value={motorcycle.buyerName || null} />
               </div>

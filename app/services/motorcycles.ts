@@ -11,6 +11,7 @@ import {
   type NewMaintenanceRecord,
   type MotorcycleDetail,
   type NewMotorcycleDetail,
+  type DistanceUnit,
   type NewOdometerChange,
   type OdometerChange,
   type NewTirePressure,
@@ -382,6 +383,22 @@ export async function deleteMotorcycleCascade(
   await fetchFromBackend(`/motorcycles/${motorcycleId}`, {
     method: "DELETE",
   }, token);
+}
+
+/**
+ * Switch the bike's odometer unit. `convertReadings` additionally turns the
+ * stored numbers from miles into kilometres (only once, km -> mi).
+ */
+export async function setOdometerUnit(
+  token: string,
+  motorcycleId: number,
+  values: { unit: DistanceUnit; convertReadings: boolean },
+) {
+  return fetchFromBackend<{ motorcycle: Motorcycle; convertedRecords: number }>(
+    `/motorcycles/${motorcycleId}/odometer-unit`,
+    { method: "PUT", body: JSON.stringify(values) },
+    token,
+  );
 }
 
 interface OdometerChangesResponse {

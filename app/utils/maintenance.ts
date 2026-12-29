@@ -1,4 +1,5 @@
-import type { MaintenanceRecord, MaintenanceType, Location, FluidType, TirePosition, BatteryType, BrakeType } from "~/types/db";
+import type { DistanceUnit, MaintenanceRecord, MaintenanceType, Location, FluidType, TirePosition, BatteryType, BrakeType } from "~/types/db";
+import { formatDistance } from "~/utils/distance";
 
 export const maintenanceTypeLabels: Record<MaintenanceType, string> = {
   tire: "Reifenwechsel",
@@ -53,7 +54,7 @@ export const fuelTypeLabels: Record<string, string> = {
 /**
  * Summarizes a maintenance record into a concise German text.
  */
-export function summarizeMaintenanceRecord(record: MaintenanceRecord, userLocations?: Location[]): string {
+export function summarizeMaintenanceRecord(record: MaintenanceRecord, userLocations?: Location[], unit: DistanceUnit = "km"): string {
   const parts: string[] = [];
 
   switch (record.type) {
@@ -124,7 +125,7 @@ export function summarizeMaintenanceRecord(record: MaintenanceRecord, userLocati
         stats.push(`${record.fuelConsumption.toFixed(2)} L/100km`);
       }
       if (record.tripDistance) {
-        stats.push(`${record.tripDistance} km`);
+        stats.push(unit === "km" ? `${record.tripDistance} km` : formatDistance(record.tripDistance, unit));
       }
 
       if (stats.length > 0) {

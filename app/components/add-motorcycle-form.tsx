@@ -1,10 +1,11 @@
 import { Form, useSubmit, useActionData, useNavigation } from "react-router";
-import type { EditorMotorcycle, CurrencySetting, MaintenanceRecord, MotorcycleStatus, OdometerChange } from "~/types/db";
+import type { DistanceUnit, EditorMotorcycle, CurrencySetting, MaintenanceRecord, MotorcycleStatus, OdometerChange } from "~/types/db";
 import { modelSeriesDisplayName, type ModelSeries } from "~/types/parts";
 import { seriesPath, seriesTree } from "~/utils/series";
 import { decodeVin } from "~/services/parts";
 import { getSessionToken } from "~/services/auth";
 import { useState } from "react";
+import { distanceInputText, distanceInputToKm, formatDistance, fromKm } from "~/utils/distance";
 import { formatNumber } from "~/utils/numberUtils";
 import Cropper, { type Area } from "react-easy-crop";
 import getCroppedImg from "~/utils/cropImage";
@@ -35,6 +36,8 @@ interface AddMotorcycleFormProps {
   previousOwnersCount?: number;
   /** Opens the odometer-change dialog (null = record a new one). Edit only. */
   onEditOdometerChange?: (change: OdometerChange | null) => void;
+  /** Opens the dialog that switches the odometer unit. Edit only. */
+  onChangeOdometerUnit?: () => void;
 }
 
 const formatDateInput = (value?: string | null) => {
@@ -60,6 +63,7 @@ export function AddMotorcycleForm({
   onManagePreviousOwners,
   previousOwnersCount = 0,
   onEditOdometerChange,
+  onChangeOdometerUnit,
 }: AddMotorcycleFormProps) {
   const submit = useSubmit();
   const navigation = useNavigation();
@@ -68,15 +72,20 @@ export function AddMotorcycleForm({
   const [hasSidecar, setHasSidecar] = useState<boolean>(Boolean(initialValues?.hasSidecar));
   // Status drives the conditional "Verkauf" (sale) block.
   const [status, setStatus] = useState<MotorcycleStatus>(initialValues?.status ?? "active");
-  const [saleOdo, setSaleOdo] = useState<string>(
-    typeof initialValues?.saleOdo === "number" ? String(initialValues.saleOdo) : "",
-  );
+  // Picked freely for a new bike; an existing one switches through its own
+  // dialog, which knows what to do with the recorded readings.
+  const [unit, setUnit] = useState<DistanceUnit>(initialValues?.odometerUnit ?? "km");
+  const storedInitialOdo = initialValues?.id ? initialValues.initialOdo : undefined;
+  const [initialOdo, setInitialOdo] = useState<string>(distanceInputText(storedInitialOdo ?? 0, unit));
+  const [saleOdo, setSaleOdo] = useState<string>(distanceInputText(initialValues?.saleOdo, unit));
+  const initialOdoKm = distanceInputToKm(initialOdo, unit, storedInitialOdo);
+  const saleOdoKm = distanceInputToKm(saleOdo, unit, initialValues?.saleOdo);
   // Highest odometer reading logged for this bike — the sale can't be below it.
   const lastKnownOdo = existingMaintenance.reduce(
     (max, r) => (typeof r.odo === "number" && r.odo > max ? r.odo : max),
     typeof initialValues?.initialOdo === "number" ? initialValues.initialOdo : 0,
   );
-  const saleOdoBelowLast = saleOdo !== "" && Number(saleOdo) < lastKnownOdo;
+  const saleOdoBelowLast = saleOdo !== "" && Number(saleOdoKm) < lastKnownOdo;
 
   const isSubmitting = navigation.state === "submitting" &&
                       (navigation.formData?.get("intent") === intent ||
@@ -409,14 +418,32 @@ export function AddMotorcycleForm({
           />
 
           <FormField
-            label="Anfangs-KM"
-            name="initialOdo"
+            label={unit === "mi" ? "Anfangsstand (mi)" : "Anfangs-KM"}
             type="number"
-            defaultValue={typeof initialValues?.initialOdo === "number" ? initialValues.initialOdo : 0}
+            value={initialOdo}
+            helperText={unit === "mi" && initialOdo.trim() !== "" ? `= ${formatNumber(Number(initialOdoKm))} km` : undefined}
             error={fieldError("initialOdo")}
             onBlur={(e) => validateField("initialOdo", e.currentTarget.value)}
-            onChange={() => clearClientError("initialOdo")}
+            onChange={(e) => {
+              setInitialOdo(e.currentTarget.value);
+              clearClientError("initialOdo");
+            }}
           />
+
+          <input type="hidden" name="initialOdo" value={initialOdoKm} />
+
+          {!initialValues?.id && (
+            <FormField
+              as="select"
+              label="Tacho-Einheit"
+              name="odometerUnit"
+              value={unit}
+              onChange={(e) => setUnit(e.currentTarget.value as DistanceUnit)}
+            >
+              <option value="km">Kilometer</option>
+              <option value="mi">Meilen</option>
+            </FormField>
+          )}
 
           <FormField
             label="Kaufdatum"
@@ -567,16 +594,15 @@ export function AddMotorcycleForm({
                 </div>
               </div>
               <div className="space-y-1">
-                <label htmlFor="saleOdo" className="text-xs font-medium text-secondary dark:text-navy-300">Kilometerstand beim Verkauf</label>
+                <label htmlFor="saleOdo" className="text-xs font-medium text-secondary dark:text-navy-300">{unit === "mi" ? "Tachostand" : "Kilometerstand"} beim Verkauf</label>
                 <div className="flex rounded-sm">
                   <input
                     type="number"
-                    name="saleOdo"
                     id="saleOdo"
                     min={0}
                     step={1}
                     inputMode="numeric"
-                    placeholder={lastKnownOdo > 0 ? String(lastKnownOdo) : "0"}
+                    placeholder={lastKnownOdo > 0 ? distanceInputText(lastKnownOdo, unit) : "0"}
                     value={saleOdo}
                     onChange={(e) => {
                       setSaleOdo(e.target.value);
@@ -588,9 +614,10 @@ export function AddMotorcycleForm({
                     className="block w-full rounded-l-sm border border-base-300 bg-base-100 p-3 text-sm text-base-content focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 dark:border-navy-700 dark:bg-navy-900 dark:text-white"
                   />
                   <span className="flex shrink-0 items-center rounded-r-sm border border-l-0 border-base-300 bg-base-200 px-3 text-sm text-secondary dark:border-navy-700 dark:bg-navy-800 dark:text-navy-300">
-                    km
+                    {unit}
                   </span>
                 </div>
+                <input type="hidden" name="saleOdo" value={saleOdoKm} />
                 {fieldError("saleOdo") ? (
                   <p id="saleOdo-hint" className="text-xs text-error">{fieldError("saleOdo")}</p>
                 ) : (
@@ -599,10 +626,11 @@ export function AddMotorcycleForm({
                     className={saleOdoBelowLast ? "text-xs text-warning" : "text-xs text-base-content/55 dark:text-navy-400"}
                   >
                     {saleOdoBelowLast
-                      ? `Tiefer als der letzte erfasste Stand (${formatNumber(lastKnownOdo)} km).`
+                      ? `Tiefer als der letzte erfasste Stand (${formatDistance(lastKnownOdo, unit)}).`
                       : lastKnownOdo > 0
-                        ? `Letzter erfasster Stand: ${formatNumber(lastKnownOdo)} km`
-                        : "Zählt als letzter Kilometerstand in den Statistiken."}
+                        ? `Letzter erfasster Stand: ${formatDistance(lastKnownOdo, unit)}`
+                        : "Zählt als letzter Tachostand in den Statistiken."}
+                    {unit === "mi" && saleOdo.trim() !== "" && ` · = ${formatNumber(Number(saleOdoKm))} km`}
                   </p>
                 )}
               </div>
@@ -673,6 +701,17 @@ export function AddMotorcycleForm({
             </div>
           </div>
 
+          {initialValues?.id && onChangeOdometerUnit && (
+            <div className="space-y-2 border-t border-gray-100 pt-2 dark:border-navy-700">
+              <p className="text-xs font-medium text-secondary dark:text-navy-300">
+                Tacho-Einheit: <span className="font-semibold text-foreground dark:text-white">{unit === "mi" ? "Meilen" : "Kilometer"}</span>
+              </p>
+              <Button type="button" variant="outline" onClick={onChangeOdometerUnit} leftIcon={<Gauge className="h-4 w-4" />}>
+                {unit === "mi" ? "Auf Kilometer umstellen" : "Auf Meilen umstellen"}
+              </Button>
+            </div>
+          )}
+
           {initialValues?.id && onEditOdometerChange && (
             <div className="space-y-2 border-t border-gray-100 pt-2 dark:border-navy-700">
               <p className="text-xs font-medium text-secondary dark:text-navy-300">Tachowechsel</p>
@@ -687,8 +726,8 @@ export function AddMotorcycleForm({
                       >
                         <span className="font-mono text-[13px] text-base-content dark:text-white">
                           <span className="font-bold">{formatDateInput(change.date)}</span> ·{" "}
-                          {formatNumber(change.readingBefore)} → {formatNumber(change.readingAfter)} ·{" "}
-                          {change.offset >= 0 ? "+" : "−"} {formatNumber(Math.abs(change.offset))} km
+                          {formatNumber(fromKm(change.readingBefore, unit))} → {formatNumber(fromKm(change.readingAfter, unit))} ·{" "}
+                          {change.offset >= 0 ? "+" : "−"} {formatDistance(Math.abs(change.offset), unit)}
                         </span>
                         <span className="font-mono text-[12px] font-semibold uppercase tracking-[0.1em] text-primary">
                           Bearbeiten →
@@ -707,9 +746,9 @@ export function AddMotorcycleForm({
                 Tachowechsel oder Überlauf erfassen
               </Button>
               <p className="text-[11px] text-secondary/70 dark:text-navy-400">
-                Für ersetzte Tachos und Zähler, die nach 99’999 km wieder bei 0 beginnen.
+                Für ersetzte Tachos und Zähler, die nach 99’999 {unit} wieder bei 0 beginnen.
                 {(initialValues.odometerOffset ?? 0) !== 0 &&
-                  " Anfangs-KM und Kilometerstand beim Verkauf sind Gesamtstände."}
+                  " Anfangsstand und Stand beim Verkauf sind Gesamtstände."}
               </p>
             </div>
           )}
@@ -834,6 +873,7 @@ export function AddMotorcycleForm({
         onClose={() => setImportDialogOpen(false)}
         onImport={handleRoadTripImport}
         existingMaintenance={existingMaintenance}
+        odometerUnit={unit}
       />
     </>
   );

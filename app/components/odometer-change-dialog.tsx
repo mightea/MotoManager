@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Form } from "react-router";
 import { Button } from "./button";
 import { Modal } from "./modal";
-import type { MaintenanceRecord, OdometerChange, OdometerChangeKind } from "~/types/db";
+import type { DistanceUnit, MaintenanceRecord, OdometerChange, OdometerChangeKind } from "~/types/db";
+import { distanceInputText, distanceInputToKm, formatDistance, fromKm } from "~/utils/distance";
 import { formatNumber } from "~/utils/numberUtils";
 import { todayISO } from "~/utils/odometer";
 
@@ -14,6 +15,8 @@ interface OdometerChangeDialogProps {
   initialData?: OdometerChange | null;
   /** History of the bike, for the "entries that will be raised" preview. */
   records?: MaintenanceRecord[];
+  /** Unit the readings are typed in; submitted values are km. */
+  unit?: DistanceUnit;
   onDelete?: () => void;
   onSubmit?: () => void;
 }
@@ -32,6 +35,7 @@ export function OdometerChangeDialog({
   motorcycleId,
   initialData,
   records = EMPTY_RECORDS,
+  unit = "km",
   onDelete,
   onSubmit,
 }: OdometerChangeDialogProps) {
@@ -47,6 +51,7 @@ export function OdometerChangeDialog({
         motorcycleId={motorcycleId}
         initialData={initialData}
         records={records}
+        unit={unit}
         onCancel={onClose}
         onDelete={onDelete}
         onSubmit={onSubmit}
@@ -59,6 +64,7 @@ function OdometerChangeForm({
   motorcycleId,
   initialData,
   records,
+  unit,
   onCancel,
   onDelete,
   onSubmit,
@@ -66,6 +72,7 @@ function OdometerChangeForm({
   motorcycleId: number;
   initialData?: OdometerChange | null;
   records: MaintenanceRecord[];
+  unit: DistanceUnit;
   onCancel: () => void;
   onDelete?: () => void;
   onSubmit?: () => void;
@@ -73,13 +80,16 @@ function OdometerChangeForm({
   const [kind, setKind] = useState<OdometerChangeKind>(initialData?.kind ?? "replacement");
   const [date, setDate] = useState<string>(initialData?.date.slice(0, 10) ?? todayISO());
   const [readingBefore, setReadingBefore] = useState<string>(
-    initialData ? String(initialData.readingBefore) : "",
+    distanceInputText(initialData?.readingBefore, unit),
   );
-  const [readingAfter, setReadingAfter] = useState<string>(initialData ? String(initialData.readingAfter) : "0");
+  const [readingAfter, setReadingAfter] = useState<string>(
+    distanceInputText(initialData?.readingAfter ?? 0, unit),
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const before = Number(readingBefore);
-  const after = Number(readingAfter);
+  // Kilometres from here on, like every stored distance.
+  const before = Number(distanceInputToKm(readingBefore, unit, initialData?.readingBefore));
+  const after = Number(distanceInputToKm(readingAfter, unit, initialData?.readingAfter));
   const complete =
     date !== "" &&
     readingBefore.trim() !== "" &&
@@ -110,6 +120,8 @@ function OdometerChangeForm({
     >
       <input type="hidden" name="intent" value={initialData ? "updateOdometerChange" : "createOdometerChange"} />
       <input type="hidden" name="motorcycleId" value={motorcycleId} />
+      <input type="hidden" name="readingBefore" value={before} />
+      <input type="hidden" name="readingAfter" value={after} />
       {initialData && <input type="hidden" name="changeId" value={initialData.id} />}
 
       <div className="grid gap-5 sm:grid-cols-2">
@@ -147,11 +159,10 @@ function OdometerChangeForm({
           />
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="odometer-change-before" className={LABEL_CLASS}>Alter Tacho zeigte</label>
+          <label htmlFor="odometer-change-before" className={LABEL_CLASS}>Alter Tacho zeigte ({unit})</label>
           <input
             type="number"
             id="odometer-change-before"
-            name="readingBefore"
             required
             min={0}
             step={1}
@@ -161,11 +172,10 @@ function OdometerChangeForm({
           />
         </div>
         <div className="space-y-1.5">
-          <label htmlFor="odometer-change-after" className={LABEL_CLASS}>Neuer Tacho zeigte</label>
+          <label htmlFor="odometer-change-after" className={LABEL_CLASS}>Neuer Tacho zeigte ({unit})</label>
           <input
             type="number"
             id="odometer-change-after"
-            name="readingAfter"
             required
             min={0}
             step={1}
@@ -184,13 +194,13 @@ function OdometerChangeForm({
           <div className="border-r border-primary/30 px-3 py-2.5">
             <dt className={LABEL_CLASS}>Versatz</dt>
             <dd className="font-numeric text-base font-bold text-base-content dark:text-white">
-              {offset >= 0 ? "+" : "−"} {formatNumber(Math.abs(offset))} km
+              {offset >= 0 ? "+" : "−"} {formatDistance(Math.abs(offset), unit)}
             </dd>
           </div>
           <div className="px-3 py-2.5">
             <dt className={LABEL_CLASS}>Gesamtstand beim Wechsel</dt>
             <dd className="font-numeric text-base font-bold text-base-content dark:text-white">
-              {formatNumber(before)} km
+              {formatDistance(before, unit)}
             </dd>
           </div>
         </dl>
@@ -212,8 +222,8 @@ function OdometerChangeForm({
               <li key={record.id} className="flex justify-between gap-3">
                 <span>{record.date.slice(0, 10)}</span>
                 <span>
-                  {formatNumber(record.odo)} →{" "}
-                  <span className="font-bold text-base-content dark:text-white">{formatNumber(record.odo + offset)}</span>
+                  {formatNumber(fromKm(record.odo, unit))} →{" "}
+                  <span className="font-bold text-base-content dark:text-white">{formatNumber(fromKm(record.odo + offset, unit))}</span>
                 </span>
               </li>
             ))}

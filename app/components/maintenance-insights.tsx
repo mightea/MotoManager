@@ -1,11 +1,13 @@
 import clsx from "clsx";
 import type { MaintenanceInsight, InsightCategory } from "~/utils/maintenance-intervals";
-import { formatNumber } from "~/utils/numberUtils";
+import type { DistanceUnit } from "~/types/db";
+import { formatDistance } from "~/utils/distance";
 import { Card, CardHeading } from "~/components/card";
 
 type MaintenanceInsightsCardProps = {
   insights: MaintenanceInsight[];
   className?: string;
+  unit?: DistanceUnit;
 };
 
 const DISPLAY_ORDER: InsightCategory[] = ["Flüssigkeiten", "Reifen", "Batterie", "Wartung"];
@@ -63,6 +65,7 @@ const STATUS_TAG: Record<MaintenanceInsight["status"], { label: string; text: st
 export function MaintenanceInsightsCard({
   insights,
   className,
+  unit = "km",
 }: MaintenanceInsightsCardProps) {
   // Board order: fluids first, then tires, battery, the rest — stable within.
   const ordered = [...insights].sort(
@@ -113,7 +116,7 @@ export function MaintenanceInsightsCard({
             const years = intervalYears(insight);
             const meta = [
               insight.lastDate ? monthYearFormatter.format(new Date(insight.lastDate)) : null,
-              insight.kmsSinceLast !== undefined ? `seit ${formatNumber(insight.kmsSinceLast)} km` : null,
+              insight.kmsSinceLast !== undefined ? `seit ${formatDistance(insight.kmsSinceLast, unit)}` : null,
             ].filter(Boolean).join(" · ");
             const interval = [
               years ? `alle ${years} J.` : null,

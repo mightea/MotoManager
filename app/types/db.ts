@@ -27,6 +27,9 @@ export interface Authenticator {
   createdAt: string;
 }
 
+/** What a bike's instrument counts in. Stored distances are always km. */
+export type DistanceUnit = "km" | "mi";
+
 /**
  * The odometer was replaced (or a five-digit counter rolled over). Readings are
  * raw instrument values; every stored `odo` is the TOTAL distance, i.e. the
@@ -75,6 +78,8 @@ export interface Motorcycle {
   firstRegistration: string | null;
   initialOdo: number;
   manualOdo: number | null;
+  /** Unit the instrument counts in (migration 070). Absent on older backends = km. */
+  odometerUnit?: DistanceUnit;
   /** Instrument replacements / rollovers, oldest first. Absent on older backends. */
   odometerChanges?: OdometerChange[];
   /** Sum of all change offsets: stored total = instrument reading + this. */

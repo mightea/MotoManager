@@ -2,9 +2,10 @@ import { useState, useCallback } from "react";
 import { useDropzone } from "react-dropzone";
 import { Modal } from "./modal";
 import { isDuplicate, type RoadTripFuelEntry, parseRoadTripCsv } from "~/utils/roadtrip-import";
-import type { MaintenanceRecord } from "~/types/db";
+import type { DistanceUnit, MaintenanceRecord } from "~/types/db";
 import { Upload, Check, AlertTriangle, Fuel, Calendar, Hash, FileText } from "lucide-react";
 import { formatNumber, formatCurrency } from "~/utils/numberUtils";
+import { toKm } from "~/utils/distance";
 import clsx from "clsx";
 
 interface ImportRoadTripDialogProps {
@@ -12,6 +13,8 @@ interface ImportRoadTripDialogProps {
   onClose: () => void;
   onImport: (selectedEntries: RoadTripFuelEntry[]) => void;
   existingMaintenance?: MaintenanceRecord[];
+  /** The bike's unit; preselects the unit of the file. */
+  odometerUnit?: DistanceUnit;
 }
 
 const EMPTY_MAINTENANCE: MaintenanceRecord[] = [];
@@ -21,8 +24,24 @@ export function ImportRoadTripDialog({
   onClose,
   onImport,
   existingMaintenance = EMPTY_MAINTENANCE,
+  odometerUnit = "km",
 }: ImportRoadTripDialogProps) {
+  /** Unit of the odometer column; Road Trip exports what its vehicle uses. */
+  const [chosenUnit, setChosenUnit] = useState<DistanceUnit | null>(null);
+  // The dialog stays mounted while the form's unit can still change.
+  const fileUnit = chosenUnit ?? odometerUnit;
   const [entries, setEntries] = useState<(RoadTripFuelEntry & { selected: boolean; duplicate: boolean })[]>([]);
+
+  /** Duplicates are matched on stored kilometres. */
+  const enrich = useCallback((entry: RoadTripFuelEntry, unit: DistanceUnit) => {
+    const duplicate = isDuplicate({ ...entry, odo: toKm(entry.odo, unit) }, existingMaintenance);
+    return { ...entry, duplicate, selected: !duplicate };
+  }, [existingMaintenance]);
+
+  const changeFileUnit = (unit: DistanceUnit) => {
+    setChosenUnit(unit);
+    setEntries(prev => prev.map(entry => enrich(entry, unit)));
+  };
 
   const processFile = useCallback((file: File) => {
     const reader = new FileReader();
@@ -30,16 +49,10 @@ export function ImportRoadTripDialog({
       const content = event.target?.result as string;
       const parsed = parseRoadTripCsv(content);
       
-      const enriched = parsed.map(entry => ({
-        ...entry,
-        duplicate: isDuplicate(entry, existingMaintenance),
-        selected: !isDuplicate(entry, existingMaintenance)
-      }));
-      
-      setEntries(enriched);
+      setEntries(parsed.map(entry => enrich(entry, fileUnit)));
     };
     reader.readAsText(file);
-  }, [existingMaintenance]);
+  }, [enrich, fileUnit]);
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
     if (acceptedFiles.length > 0) {
@@ -66,7 +79,7 @@ export function ImportRoadTripDialog({
   const handleConfirm = () => {
     const selected = entries
       .filter(e => e.selected)
-      .map(({ selected: _s, duplicate: _d, ...rest }) => rest);
+      .map(({ selected: _s, duplicate: _d, ...rest }) => ({ ...rest, odo: toKm(rest.odo, fileUnit) }));
     onImport(selected);
     onClose();
   };
@@ -82,6 +95,20 @@ export function ImportRoadTripDialog({
       description="Lade eine .csv Datei aus der RoadTrip App hoch, um Tankstopps zu importieren."
     >
       <div className="space-y-6">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <label htmlFor="roadtrip-unit" className="text-sm font-medium text-secondary dark:text-navy-300">
+            Tachostände in der Datei
+          </label>
+          <select
+            id="roadtrip-unit"
+            value={fileUnit}
+            onChange={(event) => changeFileUnit(event.target.value as DistanceUnit)}
+            className="rounded-sm border border-base-300 bg-base-100 py-2 pl-3 pr-9 text-sm text-base-content focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 dark:border-navy-700 dark:bg-navy-900 dark:text-white"
+          >
+            <option value="km">Kilometer</option>
+            <option value="mi">Meilen</option>
+          </select>
+        </div>
         {entries.length === 0 ? (
           <div
             {...getRootProps()}
@@ -135,7 +162,7 @@ export function ImportRoadTripDialog({
                 <thead className="sticky top-0 bg-gray-50 text-xs font-semibold uppercase text-secondary dark:bg-navy-900 dark:text-navy-400">
                   <tr>
                     <th className="px-4 py-3"></th>
-                    <th className="px-4 py-3">Datum / KM</th>
+                    <th className="px-4 py-3">Datum / Stand</th>
                     <th className="px-4 py-3">Details</th>
                     <th className="px-4 py-3 text-right">Preis</th>
                   </tr>
@@ -168,7 +195,7 @@ export function ImportRoadTripDialog({
                         </div>
                         <div className="flex items-center gap-2 text-xs text-secondary dark:text-navy-400">
                           <Hash className="h-3 w-3" />
-                          {formatNumber(entry.odo)} km
+                          {formatNumber(entry.odo)} {fileUnit}
                         </div>
                       </td>
                       <td className="px-4 py-3">

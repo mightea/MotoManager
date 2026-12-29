@@ -1,6 +1,6 @@
 import { Modal } from "~/components/modal";
 import { IssueForm, type IssueIntent } from "~/components/issue-form";
-import type { Issue, OdometerChange } from "~/types/db";
+import type { DistanceUnit, Issue, OdometerChange } from "~/types/db";
 
 interface IssueDialogProps {
   isOpen: boolean;
@@ -8,11 +8,12 @@ interface IssueDialogProps {
   motorcycleId: number;
   defaultOdo?: number | null;
   odometerChanges?: OdometerChange[];
+  odometerUnit?: DistanceUnit;
   initialIssue?: Issue | null;
   onIssueSaved?: (intent: IssueIntent) => void;
 }
 
-export function IssueDialog({ isOpen, onClose, motorcycleId, defaultOdo, odometerChanges, initialIssue, onIssueSaved }: IssueDialogProps) {
+export function IssueDialog({ isOpen, onClose, motorcycleId, defaultOdo, odometerChanges, odometerUnit, initialIssue, onIssueSaved }: IssueDialogProps) {
   const isEditing = Boolean(initialIssue);
 
   const handleSuccess = (intent: IssueIntent) => {
@@ -35,6 +36,7 @@ export function IssueDialog({ isOpen, onClose, motorcycleId, defaultOdo, odomete
         motorcycleId={motorcycleId}
         defaultOdo={defaultOdo}
         odometerChanges={odometerChanges}
+        odometerUnit={odometerUnit}
         initialIssue={initialIssue}
         onSuccess={handleSuccess}
         onCancel={onClose}

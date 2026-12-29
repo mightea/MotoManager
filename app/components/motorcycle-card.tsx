@@ -4,6 +4,7 @@ import { Bike } from "lucide-react";
 import clsx from "clsx";
 import type { MotorcycleDashboardItem as DashboardCard } from "~/utils/home-stats";
 import { createMotorcycleSlug } from "~/utils/motorcycle";
+import { formatDistance, fromKm } from "~/utils/distance";
 import { formatNumber } from "~/utils/numberUtils";
 import { getBackendAssetUrl } from "~/utils/backend";
 import { formatMonthYear } from "~/components/motorcycle-hero-stats";
@@ -45,6 +46,7 @@ interface MotorcycleCardProps {
  */
 export function MotorcycleCard({ moto, minKmPerYear, issues }: MotorcycleCardProps) {
   const [imageError, setImageError] = useState(false);
+  const unit = moto.odometerUnit ?? "km";
   const slug = createMotorcycleSlug(moto.make, moto.model);
   const [currentYear] = useState(() => new Date().getFullYear());
   const [now] = useState(() => Date.now());
@@ -143,12 +145,12 @@ export function MotorcycleCard({ moto, minKmPerYear, issues }: MotorcycleCardPro
       {/* Telemetry — Tacho, km this year, MFK. A primary rail leads the row. */}
       <dl className="relative grid grid-cols-3 border-b border-base-200 dark:border-navy-700">
         <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-primary/70" />
-        <Slot value={formatNumber(moto.odometer)} caption="km · Tacho" className="pl-4" />
+        <Slot value={formatNumber(fromKm(moto.odometer, unit))} caption={`${unit} · Tacho`} className="pl-4" />
         <Slot
-          value={moto.odometerThisYear > 0 ? formatNumber(moto.odometerThisYear) : "—"}
-          caption={`km · ${currentYear}`}
+          value={moto.odometerThisYear > 0 ? formatNumber(fromKm(moto.odometerThisYear, unit)) : "—"}
+          caption={`${unit} · ${currentYear}`}
           tone={belowYearlyTarget ? "warn" : moto.odometerThisYear > 0 ? "default" : "muted"}
-          title={belowYearlyTarget ? `Unter ${formatNumber(minKmPerYear)} km in ${currentYear}` : undefined}
+          title={belowYearlyTarget ? `Unter ${formatDistance(minKmPerYear, unit)} in ${currentYear}` : undefined}
         />
         <Slot
           value={inspectionShort ?? "—"}

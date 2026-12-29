@@ -3,7 +3,7 @@ import { Form, useNavigation } from "react-router";
 import clsx from "clsx";
 import { Button } from "./button";
 import { FormattedTextEditor } from "./formatted-text-editor";
-import type { MaintenanceRecord, MaintenanceType, Location, LocationType, CurrencySetting, BrakeType, TirePosition, FluidType, DriveType, OdometerChange } from "~/types/db";
+import type { DistanceUnit, MaintenanceRecord, MaintenanceType, Location, LocationType, CurrencySetting, BrakeType, TirePosition, FluidType, DriveType, OdometerChange } from "~/types/db";
 import { OdometerField } from "./odometer-field";
 import { fluidTypeLabels, tirePositionLabels } from "~/utils/maintenance";
 import type { Part, PartConsumption } from "~/types/parts";
@@ -41,6 +41,8 @@ interface MaintenanceFormProps {
     defaultOdo?: number | null;
     /** Instrument replacements of this bike; the odo field converts with them. */
     odometerChanges?: OdometerChange[];
+    /** Unit the odometer field takes. */
+    odometerUnit?: DistanceUnit;
     userLocations?: Location[];
     currencies?: CurrencySetting[];
     /** Parts with positive on-hand, offered as "Verwendete Teile". */
@@ -312,6 +314,7 @@ export function MaintenanceForm({
     currencyCode,
     defaultOdo,
     odometerChanges,
+    odometerUnit,
     userLocations = EMPTY_LOCATIONS,
     currencies = EMPTY_CURRENCIES,
     availableParts = EMPTY_PARTS,
@@ -502,6 +505,7 @@ export function MaintenanceForm({
                     storedDate={initialData?.date}
                     defaultOdo={defaultOdo}
                     odometerChanges={odometerChanges}
+                    unit={odometerUnit}
                 />
 
                 {type !== "location" && type !== "fuel" && (

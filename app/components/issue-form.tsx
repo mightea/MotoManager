@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Button } from "~/components/button";
 import { FormattedTextEditor } from "~/components/formatted-text-editor";
-import type { Issue, OdometerChange } from "~/types/db";
+import type { DistanceUnit, Issue, OdometerChange } from "~/types/db";
 import { OdometerField } from "~/components/odometer-field";
 import { DeleteConfirmationDialog } from "~/components/delete-confirmation-dialog";
 
@@ -12,6 +12,7 @@ interface IssueFormProps {
   motorcycleId: number;
   defaultOdo?: number | null;
   odometerChanges?: OdometerChange[];
+  odometerUnit?: DistanceUnit;
   initialIssue?: Issue | null;
   onSuccess: (intent: IssueIntent) => void;
   onCancel: () => void;
@@ -28,7 +29,7 @@ const statusOptions: { value: Issue["status"]; label: string }[] = [
   { value: "done", label: "Erledigt" },
 ];
 
-export function IssueForm({ motorcycleId, defaultOdo, odometerChanges, initialIssue, onSuccess, onCancel }: IssueFormProps) {
+export function IssueForm({ motorcycleId, defaultOdo, odometerChanges, odometerUnit, initialIssue, onSuccess, onCancel }: IssueFormProps) {
   const fetcher = useFetcher<{ success?: boolean; intent?: IssueIntent }>();
   // Every dialog on the page stays mounted, and several forms have a "title",
   // "date" or "description" field — ids must be unique per form instance or
@@ -98,6 +99,7 @@ export function IssueForm({ motorcycleId, defaultOdo, odometerChanges, initialIs
           storedDate={initialIssue?.date}
           defaultOdo={defaultOdo}
           odometerChanges={odometerChanges}
+          unit={odometerUnit}
         />
       </div>
 

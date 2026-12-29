@@ -1,6 +1,7 @@
 import type { HeroStat } from "~/components/motorcycle-detail-header";
 import type { Issue, MaintenanceRecord, Motorcycle } from "~/types/db";
 import type { NextInspectionInfo } from "~/utils/inspection";
+import { fromKm } from "~/utils/distance";
 import { formatNumber } from "~/utils/numberUtils";
 
 type HeroInput = {
@@ -13,6 +14,7 @@ type HeroInput = {
     | "hasUnknownOwners"
     | "status"
     | "odometerOffset"
+    | "odometerUnit"
   >;
   maintenanceRecords?: MaintenanceRecord[] | null;
   issues?: Pick<Issue, "odo">[] | null;
@@ -57,17 +59,19 @@ export function buildMotorcycleHero({
       .filter((v): v is number => typeof v === "number" && Number.isFinite(v)),
   );
 
+  const unit = motorcycle.odometerUnit ?? "km";
+  const distance = (km: number) => formatNumber(fromKm(km, unit));
   const stats: HeroStat[] = [];
   // After a replaced odometer the total and the number on the bike differ;
   // show both so the figure can be checked against the instrument.
   const offset = motorcycle.odometerOffset ?? 0;
   if (odo > 0 && offset !== 0) {
-    stats.push({ label: "km · Gesamt", value: formatNumber(odo) });
+    stats.push({ label: `${unit} · Gesamt`, value: distance(odo) });
     if (odo - offset >= 0) {
-      stats.push({ label: "km · Tacho zeigt", value: formatNumber(odo - offset), hideOnMobile: true });
+      stats.push({ label: `${unit} · Tacho zeigt`, value: distance(odo - offset), hideOnMobile: true });
     }
   } else if (odo > 0) {
-    stats.push({ label: "km · Tacho", value: formatNumber(odo) });
+    stats.push({ label: `${unit} · Tacho`, value: distance(odo) });
   }
 
   if (includeYearKm) {
@@ -79,7 +83,7 @@ export function buildMotorcycleHero({
       .reduce((max, r) => Math.max(max, r.odo || 0), initialOdo);
     const kmThisYear = odo - startOfYearOdo;
     if (kmThisYear > 0) {
-      stats.push({ label: `km · ${year}`, value: formatNumber(kmThisYear), hideOnMobile: true });
+      stats.push({ label: `${unit} · ${year}`, value: distance(kmThisYear), hideOnMobile: true });
     }
   }
 

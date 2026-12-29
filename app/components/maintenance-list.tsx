@@ -30,7 +30,8 @@ import {
 } from "lucide-react";
 import { FormattedText } from "~/components/formatted-text";
 import { Fragment, useState } from "react";
-import type { MaintenanceRecord, MaintenanceType, Location, FluidType, BatteryType, OdometerChange } from "~/types/db";
+import type { DistanceUnit, MaintenanceRecord, MaintenanceType, Location, FluidType, BatteryType, OdometerChange } from "~/types/db";
+import { formatDistance, formatDistanceWithKm, fromKm } from "~/utils/distance";
 import { odometerOffsetAt } from "~/utils/odometer";
 import clsx from "clsx";
 import { formatNumber, formatCurrency } from "~/utils/numberUtils";
@@ -67,6 +68,7 @@ interface MaintenanceListProps {
   /** Instrument replacements; shown as markers in the timeline. */
   odometerChanges?: OdometerChange[];
   onEditOdometerChange?: (change: OdometerChange) => void;
+  odometerUnit?: DistanceUnit;
 }
 
 const EMPTY_CHANGES: OdometerChange[] = [];
@@ -80,10 +82,12 @@ const dayOf = (date: string) => date.slice(0, 10);
 function OdometerChangeMarker({
   change,
   dateLabel,
+  unit,
   onEdit,
 }: {
   change: OdometerChange;
   dateLabel: string;
+  unit: DistanceUnit;
   onEdit?: (change: OdometerChange) => void;
 }) {
   const offset = change.readingBefore - change.readingAfter;
@@ -103,8 +107,8 @@ function OdometerChangeMarker({
             </span>
           </span>
           <span className="font-mono text-[12px] uppercase text-base-content/80 dark:text-navy-200">
-            Alter Tacho {formatNumber(change.readingBefore)} → neuer Tacho {formatNumber(change.readingAfter)} · seither Tachostand{" "}
-            {offset >= 0 ? "+" : "−"} {formatNumber(Math.abs(offset))} km
+            Alter Tacho {formatNumber(fromKm(change.readingBefore, unit))} → neuer Tacho {formatNumber(fromKm(change.readingAfter, unit))} · seither Tachostand{" "}
+            {offset >= 0 ? "+" : "−"} {formatDistance(Math.abs(offset), unit)}
           </span>
         </div>
         {onEdit && (
@@ -180,7 +184,7 @@ const TYPE_TONE: Record<MaintenanceType, CategoryTone> = {
   general:    { bg: "bg-base-200",        fg: "text-base-content/60" },
 };
 
-function groupMaintenanceRecords(records: MaintenanceRecord[], userLocations?: Location[]): GroupedMaintenanceRecord[] {
+function groupMaintenanceRecords(records: MaintenanceRecord[], userLocations?: Location[], unit: DistanceUnit = "km"): GroupedMaintenanceRecord[] {
   const groups = new Map<string, GroupedMaintenanceRecord>();
   const recordsById = new Map<number, MaintenanceRecord>(records.map(r => [r.id, r]));
 
@@ -228,7 +232,7 @@ function groupMaintenanceRecords(records: MaintenanceRecord[], userLocations?: L
     // parts), so this is deliberately outside the parent-only guard.
     group.partsCost += record.partsCost || 0;
 
-    const summary = summarizeMaintenanceRecord(record, userLocations);
+    const summary = summarizeMaintenanceRecord(record, userLocations, unit);
 
     if (summary) {
       if (!group.summaries.includes(summary)) {
@@ -315,7 +319,7 @@ function findOdoRegressions(groups: GroupedMaintenanceRecord[]): Map<string, num
   return flags;
 }
 
-export function MaintenanceList({ records, currencyCode, userLocations, usedPartsByRecordId, onEdit, onAdd, onBulkDelete, title = "Historie", odometerChanges = EMPTY_CHANGES, onEditOdometerChange }: MaintenanceListProps) {
+export function MaintenanceList({ records, currencyCode, userLocations, usedPartsByRecordId, onEdit, onAdd, onBulkDelete, title = "Historie", odometerChanges = EMPTY_CHANGES, onEditOdometerChange, odometerUnit = "km" }: MaintenanceListProps) {
   const [expandedGroupId, setExpandedGroupId] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "maintenance" | "fuel">("all");
   const [selectionMode, setSelectionMode] = useState(false);
@@ -340,7 +344,7 @@ export function MaintenanceList({ records, currencyCode, userLocations, usedPart
     filteredRecords = records.filter(r => r.type === "fuel");
   }
 
-  const groupedRecords = groupMaintenanceRecords(filteredRecords, userLocations);
+  const groupedRecords = groupMaintenanceRecords(filteredRecords, userLocations, odometerUnit);
   // Flags come from the unfiltered history so a fuel-only view still compares
   // against the latest service reading (group ids are filter-independent).
   const odoRegressions = findOdoRegressions(
@@ -631,6 +635,7 @@ export function MaintenanceList({ records, currencyCode, userLocations, usedPart
                       key={`odometer-change-${change.id}`}
                       change={change}
                       dateLabel={dateFormatter.format(new Date(change.date))}
+                      unit={odometerUnit}
                       onEdit={onEditOdometerChange}
                     />
                   ))}
@@ -678,7 +683,7 @@ export function MaintenanceList({ records, currencyCode, userLocations, usedPart
                             {dateFormatter.format(new Date(group.date))}
                           </span>
                           <span className="whitespace-nowrap font-numeric text-sm font-bold text-base-content dark:text-white md:hidden">
-                            {formatNumber(group.odo)} <span className="text-[11px] text-base-content/70">km</span>
+                            {formatNumber(fromKm(group.odo, odometerUnit))} <span className="text-[11px] text-base-content/70">{odometerUnit}</span>
                           </span>
                           <span className="hidden min-w-0 break-words text-[15px] font-semibold text-base-content dark:text-white md:inline">
                             {group.count > 1 && <CountBadge count={group.count} />}
@@ -696,17 +701,17 @@ export function MaintenanceList({ records, currencyCode, userLocations, usedPart
                         )}
                         {odoRegression !== undefined && (
                           <span className="mt-1 self-start bg-[var(--color-workshop)]/20 px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--color-workshop-ink)] dark:text-[var(--color-workshop-soft)]">
-                            km-Stand {formatNumber(group.odo)} &lt; vorheriger {formatNumber(odoRegression)} — prüfen
+                            {odometerUnit}-Stand {formatNumber(fromKm(group.odo, odometerUnit))} &lt; vorheriger {formatNumber(fromKm(odoRegression, odometerUnit))} — prüfen
                           </span>
                         )}
                       </div>
 
                       <span className="hidden shrink-0 text-right md:inline">
-                        <span className="font-numeric text-base font-bold text-base-content dark:text-white">{formatNumber(group.odo)}</span>{" "}
-                        <span className="font-mono text-[11px] font-semibold uppercase text-base-content/70">km</span>
+                        <span className="font-numeric text-base font-bold text-base-content dark:text-white">{formatNumber(fromKm(group.odo, odometerUnit))}</span>{" "}
+                        <span className="font-mono text-[11px] font-semibold uppercase text-base-content/70">{odometerUnit}</span>
                         {instrumentOffset !== 0 && group.odo - instrumentOffset >= 0 && (
                           <span className="block font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-base-content/70 dark:text-navy-300">
-                            Tacho {formatNumber(group.odo - instrumentOffset)}
+                            Tacho {formatNumber(fromKm(group.odo - instrumentOffset, odometerUnit))}
                           </span>
                         )}
                       </span>
@@ -737,6 +742,7 @@ export function MaintenanceList({ records, currencyCode, userLocations, usedPart
 
                               // Tire fields - show if it's a tire record
                               { label: "Position", value: record.type === "tire" ? (record.tirePosition ? tirePositionLabels[record.tirePosition] || record.tirePosition : null) : null, icon: MapPin },
+                              { label: "Tachostand", value: odometerUnit === "mi" && record.odo > 0 ? formatDistanceWithKm(record.odo, odometerUnit) : null, icon: Gauge },
                               { label: "Grösse", value: record.type === "tire" ? record.tireSize : null, icon: Maximize2 },
                               { 
                                 label: "DOT / Alter", 
@@ -769,7 +775,7 @@ export function MaintenanceList({ records, currencyCode, userLocations, usedPart
                               { label: "Menge", value: record.type === "fuel" ? (record.fuelAmount ? `${record.fuelAmount} L` : null) : null, icon: Maximize2 },
                               { label: "Füllung", value: record.type === "fuel" ? (record.fullTank === false ? "Teilfüllung" : "Voll getankt") : null, icon: Fuel },
                               { label: "Verbrauch", value: record.type === "fuel" ? (record.fuelConsumption ? `${record.fuelConsumption.toFixed(2)} L/100km` : null) : null, icon: Activity },
-                              { label: "Trip", value: record.type === "fuel" ? (record.tripDistance ? `${record.tripDistance} km` : null) : null, icon: Hash },
+                              { label: "Trip", value: record.type === "fuel" ? (record.tripDistance ? formatDistance(record.tripDistance, odometerUnit) : null) : null, icon: Hash },
                               { label: "Preis/Liter", value: record.type === "fuel" ? (record.pricePerUnit ? formatCurrency(record.pricePerUnit, record.currency || currencyCode || "CHF") : null) : null, icon: Coins },
                               { label: "Additiv", value: record.type === "fuel" && record.fuelAdditiveAdded ? "Ja" : null, icon: FlaskConical },
                               { label: "Bleiersatz", value: record.type === "fuel" && record.leadSubstituteAdded ? "Ja" : null, icon: Droplet },
@@ -875,7 +881,7 @@ export function MaintenanceList({ records, currencyCode, userLocations, usedPart
                                             <div className="flex min-w-0 items-center gap-2">
                                               <Wrench className="h-3 w-3 shrink-0 text-base-content/55 dark:text-navy-500" aria-hidden="true" />
                                               <span className="min-w-0 break-words font-medium text-foreground dark:text-gray-200">
-                                                {summarizeMaintenanceRecord(child, userLocations)}
+                                                {summarizeMaintenanceRecord(child, userLocations, odometerUnit)}
                                               </span>
                                             </div>
                                             <button
@@ -939,6 +945,7 @@ export function MaintenanceList({ records, currencyCode, userLocations, usedPart
                       key={`odometer-change-${change.id}`}
                       change={change}
                       dateLabel={dateFormatter.format(new Date(change.date))}
+                      unit={odometerUnit}
                       onEdit={onEditOdometerChange}
                     />
                   ));

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { OdometerChange } from "~/types/db";
+import type { DistanceUnit, OdometerChange } from "~/types/db";
+import { distanceInputText, distanceInputToKm, formatDistance, fromKm } from "~/utils/distance";
 import { formatNumber } from "~/utils/numberUtils";
 import { odometerOffsetAt, toInstrumentReading, todayISO } from "~/utils/odometer";
 
@@ -11,6 +12,8 @@ interface OdometerFieldProps {
   /** Latest known total, used to prefill a new record. */
   defaultOdo?: number | null;
   odometerChanges?: OdometerChange[];
+  /** Unit the instrument counts in; the submitted `odo` is always km. */
+  unit?: DistanceUnit;
 }
 
 const EMPTY_CHANGES: OdometerChange[] = [];
@@ -34,18 +37,21 @@ export function OdometerField({
   storedDate,
   defaultOdo,
   odometerChanges = EMPTY_CHANGES,
+  unit = "km",
 }: OdometerFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [date, setDate] = useState<string>(() => storedDate?.slice(0, 10) || todayISO());
-  const [reading, setReading] = useState<string>(() => {
+  /** Instrument reading the field starts with, in km. */
+  const [initialKm] = useState<number | null>(() => {
     if (typeof storedOdo === "number") {
-      return String(Math.max(0, toInstrumentReading(storedOdo, odometerChanges, storedDate)));
+      return Math.max(0, toInstrumentReading(storedOdo, odometerChanges, storedDate));
     }
     if (typeof defaultOdo === "number") {
-      return String(Math.max(0, toInstrumentReading(defaultOdo, odometerChanges, todayISO())));
+      return Math.max(0, toInstrumentReading(defaultOdo, odometerChanges, todayISO()));
     }
-    return "";
+    return null;
   });
+  const [reading, setReading] = useState<string>(() => distanceInputText(initialKm, unit));
 
   useEffect(() => {
     const dateInput = inputRef.current?.form?.elements.namedItem("date");
@@ -64,26 +70,37 @@ export function OdometerField({
 
   const hasChanges = odometerChanges.length > 0;
   const offset = odometerOffsetAt(odometerChanges, date);
-  const numericReading = Number(reading);
-  const showTotal = offset !== 0 && reading.trim() !== "" && Number.isFinite(numericReading);
+  const isMiles = unit === "mi";
+  const readingKm = distanceInputToKm(reading, unit, initialKm);
+  const numericReading = Number(readingKm);
+  const hasReading = reading.trim() !== "" && Number.isFinite(numericReading);
+  const showTotal = offset !== 0 && hasReading;
+  const showKm = isMiles && hasReading;
+  const describedBy = [showKm && "odo-km", showTotal && "odo-total"].filter(Boolean).join(" ");
 
   return (
     <div className="space-y-1.5">
       <label htmlFor="odo" className={LABEL_CLASS}>
-        {hasChanges ? "Tachostand" : "Kilometerstand"}
+        {isMiles ? "Tachostand (mi)" : hasChanges ? "Tachostand" : "Kilometerstand"}
       </label>
       <input
         ref={inputRef}
         type="number"
-        name="odo"
+        name={isMiles ? undefined : "odo"}
         id="odo"
         required
         min={0}
         value={reading}
         onChange={(event) => setReading(event.target.value)}
-        aria-describedby={showTotal ? "odo-total" : undefined}
+        aria-describedby={describedBy || undefined}
         className={INPUT_CLASS}
       />
+      {isMiles && <input type="hidden" name="odo" value={readingKm} />}
+      {showKm && (
+        <p id="odo-km" className="font-mono text-[11px] text-base-content/70 dark:text-navy-300">
+          = {formatNumber(numericReading)} km
+        </p>
+      )}
       {showTotal && (
         <p
           id="odo-total"
@@ -92,11 +109,11 @@ export function OdometerField({
           <span>
             Gesamt{" "}
             <span className="font-numeric text-[13px] font-bold normal-case tracking-normal text-base-content dark:text-white">
-              {formatNumber(numericReading + offset)} km
+              {formatDistance(numericReading + offset, unit)}
             </span>
           </span>
-          <span aria-label={`Tacho ${offset > 0 ? "plus" : "minus"} ${formatNumber(Math.abs(offset))} Kilometer`}>
-            {offset > 0 ? "+" : "−"} {formatNumber(Math.abs(offset))}
+          <span aria-label={`Tacho ${offset > 0 ? "plus" : "minus"} ${formatNumber(fromKm(Math.abs(offset), unit))} ${isMiles ? "Meilen" : "Kilometer"}`}>
+            {offset > 0 ? "+" : "−"} {formatNumber(fromKm(Math.abs(offset), unit))}
           </span>
         </p>
       )}

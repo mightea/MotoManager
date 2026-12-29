@@ -56,6 +56,7 @@ import { buildMotorcycleHero } from "~/components/motorcycle-hero-stats";
 import { DeleteConfirmationDialog } from "~/components/delete-confirmation-dialog";
 import { PreviousOwnerDialog } from "~/components/previous-owner-dialog";
 import { OdometerChangeDialog } from "~/components/odometer-change-dialog";
+import { OdometerUnitDialog } from "~/components/odometer-unit-dialog";
 import { PreviousOwnersDialog } from "~/components/previous-owners-dialog";
 import { MotorcycleInfoCard } from "~/components/motorcycle-info-card";
 import { Card, CardAction, CardHeading } from "~/components/card";
@@ -394,6 +395,7 @@ export async function clientAction({ request }: Route.ClientActionArgs) {
     createOdometerChange,
     updateOdometerChange,
     deleteOdometerChange,
+    setOdometerUnit,
     reorderPreviousOwners,
     updateMotorcycleUnknownOwners,
   } = await import("~/services/motorcycles");
@@ -801,6 +803,27 @@ export async function clientAction({ request }: Route.ClientActionArgs) {
     return data({ success: true, intent });
   }
 
+  if (intent === "setOdometerUnit") {
+    const motorcycleId = Number(formData.get("motorcycleId"));
+    if (!Number.isFinite(motorcycleId)) {
+      throw new Response("Ungültige Fahrzeug-ID", { status: 400 });
+    }
+    const unit = formData.get("unit") === "mi" ? "mi" : "km";
+    try {
+      await setOdometerUnit(token, motorcycleId, {
+        unit,
+        convertReadings: unit === "mi" && formData.get("convertReadings") === "true",
+      });
+    } catch (error) {
+      if (error instanceof Response) throw error;
+      return data(
+        { success: false, intent, error: "Die Tacho-Einheit konnte nicht umgestellt werden." },
+        { status: 400 },
+      );
+    }
+    return data({ success: true, intent });
+  }
+
   if (intent === "reorderPreviousOwners") {
     const motorcycleId = Number(formData.get("motorcycleId"));
     let ownerIds: unknown;
@@ -1079,6 +1102,7 @@ export default function MotorcycleDetail({ loaderData }: Route.ComponentProps) {
   const [previousOwnerDialogOpen, setPreviousOwnerDialogOpen] = useState(false);
   const [selectedPreviousOwner, setSelectedPreviousOwner] = useState<(typeof previousOwnersList)[number] | null>(null);
   const [deletePreviousOwnerConfirmationOpen, setDeletePreviousOwnerConfirmationOpen] = useState(false);
+  const [odometerUnitDialogOpen, setOdometerUnitDialogOpen] = useState(false);
   const [odometerChangeDialogOpen, setOdometerChangeDialogOpen] = useState(false);
   const [selectedOdometerChange, setSelectedOdometerChange] = useState<OdometerChange | null>(null);
   const [deleteOdometerChangeConfirmationOpen, setDeleteOdometerChangeConfirmationOpen] = useState(false);
@@ -1153,6 +1177,9 @@ export default function MotorcycleDetail({ loaderData }: Route.ComponentProps) {
           case "deleteOdometerChange":
             toast.success("Tachowechsel gelöscht");
             break;
+          case "setOdometerUnit":
+            toast.success("Tacho-Einheit umgestellt");
+            break;
         }
       }
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -1179,6 +1206,7 @@ export default function MotorcycleDetail({ loaderData }: Route.ComponentProps) {
   };
 
   const odometerChanges = motorcycle.odometerChanges ?? EMPTY_ODOMETER_CHANGES;
+  const odometerUnit = motorcycle.odometerUnit ?? "km";
   const openOdometerChangeDialog = (change: OdometerChange | null) => {
     setSelectedOdometerChange(change);
     setOdometerChangeDialogOpen(true);
@@ -1262,7 +1290,7 @@ export default function MotorcycleDetail({ loaderData }: Route.ComponentProps) {
             hasUnknownOwners={motorcycle.hasUnknownOwners}
             ownerCount={ownerCount}
           />
-          <MaintenanceInsightsCard insights={insights} />
+          <MaintenanceInsightsCard insights={insights} unit={odometerUnit} />
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
@@ -1304,6 +1332,7 @@ export default function MotorcycleDetail({ loaderData }: Route.ComponentProps) {
               userLocations={userLocations}
               usedPartsByRecordId={usedPartsByRecordId}
               odometerChanges={odometerChanges}
+              odometerUnit={odometerUnit}
               onEditOdometerChange={openOdometerChangeDialog}
               onEdit={(record) => {
                 setSelectedMaintenance(record);
@@ -1321,7 +1350,7 @@ export default function MotorcycleDetail({ loaderData }: Route.ComponentProps) {
             />
           </Card>
 
-          <MaintenanceInsightsCard insights={insights} className="lg:hidden" />
+          <MaintenanceInsightsCard insights={insights} unit={odometerUnit} className="lg:hidden" />
 
           {/* Shared Expenses Card */}
           {motorcycleExpenses.length > 0 && (
@@ -1418,6 +1447,9 @@ export default function MotorcycleDetail({ loaderData }: Route.ComponentProps) {
           }
         >
           <AddMotorcycleForm
+            // Remount when the odometer basis changed, or the form would save
+            // the old numbers back.
+            key={`${odometerUnit}-${motorcycle.initialOdo}-${motorcycle.saleOdo}`}
             initialValues={motorcycle}
             intent="updateMotorcycle"
             submitLabel="Speichern"
@@ -1429,6 +1461,10 @@ export default function MotorcycleDetail({ loaderData }: Route.ComponentProps) {
             previousOwnersCount={previousOwnersList.length}
             onManagePreviousOwners={() => setPreviousOwnersManageOpen(true)}
             onEditOdometerChange={openOdometerChangeDialog}
+            onChangeOdometerUnit={() => {
+              setEditMotorcycleDialogOpen(false);
+              setOdometerUnitDialogOpen(true);
+            }}
           />
         </Suspense>
       </Modal>
@@ -1475,6 +1511,7 @@ export default function MotorcycleDetail({ loaderData }: Route.ComponentProps) {
         currencyCode={motorcycle.currencyCode}
         defaultOdo={lastKnownOdo}
         odometerChanges={odometerChanges}
+        odometerUnit={odometerUnit}
         onDelete={() => {
           setMaintenanceDialogOpen(false);
           setDeleteMaintenanceConfirmationOpen(true);
@@ -1551,6 +1588,7 @@ export default function MotorcycleDetail({ loaderData }: Route.ComponentProps) {
         motorcycleId={motorcycle.id}
         defaultOdo={lastKnownOdo}
         odometerChanges={odometerChanges}
+        odometerUnit={odometerUnit}
         initialIssue={selectedIssue}
         onIssueSaved={(intent) => {
           // The form submits through a fetcher, so its result never reaches
@@ -1563,12 +1601,22 @@ export default function MotorcycleDetail({ loaderData }: Route.ComponentProps) {
         }}
       />
 
+      <OdometerUnitDialog
+        isOpen={odometerUnitDialogOpen}
+        onClose={() => setOdometerUnitDialogOpen(false)}
+        motorcycleId={motorcycle.id}
+        unit={odometerUnit}
+        lastKnownOdo={lastKnownOdo}
+        onSubmit={() => setOdometerUnitDialogOpen(false)}
+      />
+
       <OdometerChangeDialog
         isOpen={odometerChangeDialogOpen}
         onClose={() => setOdometerChangeDialogOpen(false)}
         motorcycleId={motorcycle.id}
         initialData={selectedOdometerChange}
         records={maintenanceHistory}
+        unit={odometerUnit}
         onDelete={() => {
           setOdometerChangeDialogOpen(false);
           setDeleteOdometerChangeConfirmationOpen(true);
