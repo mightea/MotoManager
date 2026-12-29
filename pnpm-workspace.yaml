@@ -10,6 +10,10 @@ overrides:
   'browserslist@<4.28.7': '^4.28.7'
   # es-toolkit < 1.53.1 (via recharts, commitlint).
   'es-toolkit@<1.53.1': '^1.53.1'
+  # parse5 < 8.1.1 (via jsdom), semver < 7.8.6 / < 6.3.2 (build tooling).
+  'parse5@>=7.0.0 <8.1.1': '^8.1.1'
+  'semver@>=7.0.0 <7.8.6': '^7.8.6'
+  'semver@>=6.0.0 <6.3.2': '^6.3.2'
 
 # Allow specific dependencies to execute their install scripts. pnpm 11
 # blocks all build scripts by default; only the entries listed here will run.
